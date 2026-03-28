@@ -8,6 +8,9 @@ import Search from './pages/Search';
 import ProductDetails from './pages/ProductDetails';
 import AdminDashboard from './pages/AdminDashboard';
 import EntrepreneurDashboard from './pages/EntrepreneurDashboard';
+import MetricsDashboard from './pages/MetricsDashboard';
+import Pqrs from './pages/Pqrs';
+import BusinessProfile from './pages/BusinessProfile';
 
 function App() {
   return (
@@ -22,6 +25,10 @@ function App() {
               <Route path="/product/:id" element={<ProductDetails />} />
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/entrepreneur" element={<EntrepreneurDashboard />} />
+              <Route path="/admin/metrics" element={<MetricsDashboard />} />
+              <Route path="/pqrs" element={<Pqrs />} />
+              <Route path="/business/:id" element={<BusinessProfile />} />
+
             </Routes>
           </main>
           <Footer />

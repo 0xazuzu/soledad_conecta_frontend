@@ -1,0 +1,273 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import {
+  getBusinessById,
+  getProductsBySeller,
+  getReviewsByBusiness,
+} from '../services/api';
+import Button from '../components/UI/Button';
+import {
+  Store,
+  MapPin,
+  Phone,
+  Mail,
+  MessageCircle,
+  Instagram,
+  Facebook,
+  TrendingUp,
+  ShoppingBag,
+  Star,
+  ArrowLeft,
+  PackageOpen,
+} from 'lucide-react';
+import './BusinessProfile.css';
+
+const sectorLabels = {
+  fashion: 'Moda',
+  'health-beauty': 'Salud y Belleza',
+  food: 'Alimentos',
+  services: 'Servicios',
+  home: 'Hogar',
+  restaurants: 'Restaurantes',
+};
+
+const BusinessProfile = () => {
+  const { id } = useParams();
+
+  const [business, setBusiness] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const businessData = await getBusinessById(id);
+        setBusiness(businessData);
+
+        if (businessData) {
+          const [productsData, reviewsData] = await Promise.all([
+            getProductsBySeller(businessData.ownerId),
+            getReviewsByBusiness(businessData.id),
+          ]);
+          setProducts(productsData.filter(p => p.isActive !== false));
+          setReviews(reviewsData);
+        }
+      } catch (error) {
+        console.error('Error cargando perfil del negocio:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [id]);
+
+  // Rating promedio
+  const avgRating = reviews.length > 0
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : null;
+
+  const handleWhatsApp = () => {
+    if (!business?.whatsapp) return;
+    const phone = business.whatsapp.replace(/\D/g, '');
+    const text = encodeURIComponent(`Hola, vi su negocio "${business.name}" en la Vitrina Empresarial y me gustaría más información.`);
+    window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+  };
+
+  // Loading
+  if (loading) {
+    return (
+      <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>
+        Cargando perfil del negocio...
+      </div>
+    );
+  }
+
+  // Not found
+  if (!business) {
+    return (
+      <div className="container biz-not-found">
+        <Store size={64} style={{ opacity: 0.3, marginBottom: '1rem' }} />
+        <h1>Negocio no encontrado</h1>
+        <p>El emprendimiento que buscas no existe o ha sido desactivado.</p>
+        <Link to="/">
+          <Button variant="accent">
+            <ArrowLeft size={16} /> Volver al inicio
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="biz-profile container">
+      {/* Breadcrumb */}
+      <div style={{ marginBottom: '1rem' }}>
+        <Link to="/" className="flex items-center gap-2 text-muted" style={{ fontWeight: 500, display: 'inline-flex', fontSize: '0.9rem' }}>
+          <ArrowLeft size={16} /> Volver a la vitrina
+        </Link>
+      </div>
+
+      {/* ======= HERO BANNER ======= */}
+      <div className="biz-hero">
+        <div className="biz-hero-banner" />
+        <div className="biz-hero-content">
+          {business.imageUrl ? (
+            <img src={business.imageUrl} alt={business.name} className="biz-hero-avatar" />
+          ) : (
+            <div className="biz-hero-avatar-placeholder"><Store size={40} /></div>
+          )}
+
+          <div className="biz-hero-info">
+            <h1 className="biz-hero-name">{business.name}</h1>
+            <p className="biz-hero-sector">{sectorLabels[business.sector] || 'Emprendimiento'}</p>
+            {business.address && (
+              <p className="biz-hero-address"><MapPin size={14} /> {business.address}</p>
+            )}
+          </div>
+
+          <div className="biz-hero-actions">
+            {business.whatsapp && (
+              <Button variant="whatsapp" size="sm" onClick={handleWhatsApp}>
+                <MessageCircle size={16} /> Contactar por WhatsApp
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Rating resumen en hero */}
+        {avgRating && (
+          <div style={{ padding: '0 2rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', gap: '2px' }}>
+              {[1, 2, 3, 4, 5].map(star => (
+                <Star key={star} size={16}
+                  fill={star <= Math.round(parseFloat(avgRating)) ? '#f59e0b' : 'none'}
+                  color={star <= Math.round(parseFloat(avgRating)) ? '#f59e0b' : '#d2d2d7'}
+                />
+              ))}
+            </div>
+            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>{avgRating}</span>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              ({reviews.length} reseña{reviews.length !== 1 ? 's' : ''})
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* ======= LAYOUT: SIDEBAR + PRODUCTS ======= */}
+      <div className="biz-layout">
+
+        {/* --- SIDEBAR --- */}
+        <aside className="biz-sidebar">
+          {/* Descripción */}
+          {business.description && (
+            <div className="biz-sidebar-card">
+              <h3 className="biz-sidebar-title">Sobre nosotros</h3>
+              <p className="biz-description">{business.description}</p>
+            </div>
+          )}
+
+          {/* Contacto */}
+          <div className="biz-sidebar-card">
+            <h3 className="biz-sidebar-title">Contacto</h3>
+            <div className="biz-contact-list">
+              {business.phone && (
+                <div className="biz-contact-item">
+                  <div className="biz-contact-icon"><Phone size={16} /></div>
+                  <span>{business.phone}</span>
+                </div>
+              )}
+              {business.whatsapp && (
+                <div className="biz-contact-item">
+                  <div className="biz-contact-icon" style={{ background: 'rgba(37, 211, 102, 0.1)', color: '#25D366' }}>
+                    <MessageCircle size={16} />
+                  </div>
+                  <a href="#" onClick={(e) => { e.preventDefault(); handleWhatsApp(); }}>
+                    WhatsApp
+                  </a>
+                </div>
+              )}
+              {business.email && (
+                <div className="biz-contact-item">
+                  <div className="biz-contact-icon"><Mail size={16} /></div>
+                  <a href={`mailto:${business.email}`}>{business.email}</a>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Redes Sociales */}
+          {(business.socialMedia?.instagram || business.socialMedia?.facebook || business.socialMedia?.tiktok) && (
+            <div className="biz-sidebar-card">
+              <h3 className="biz-sidebar-title">Redes Sociales</h3>
+              <div className="biz-social-list">
+                {business.socialMedia.instagram && (
+                  <div className="biz-social-link">
+                    <Instagram size={18} /> {business.socialMedia.instagram}
+                  </div>
+                )}
+                {business.socialMedia.facebook && (
+                  <div className="biz-social-link">
+                    <Facebook size={18} /> {business.socialMedia.facebook}
+                  </div>
+                )}
+                {business.socialMedia.tiktok && (
+                  <div className="biz-social-link">
+                    <TrendingUp size={18} /> {business.socialMedia.tiktok}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </aside>
+
+        {/* --- PRODUCTS GRID --- */}
+        <div className="biz-main">
+          <div className="biz-products-header">
+            <h2 className="biz-products-title">Productos y servicios</h2>
+            <span className="biz-products-count">
+              {products.length} producto{products.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+
+          {products.length > 0 ? (
+            <div className="biz-products-grid">
+              {products.map(product => (
+                <Link to={`/product/${product.id}`} key={product.id} className="biz-product-card">
+                  <div className="biz-product-img-wrap">
+                    {product.imageUrl ? (
+                      <img src={product.imageUrl} alt={product.title} />
+                    ) : (
+                      <ShoppingBag size={40} style={{ opacity: 0.3, color: 'var(--text-secondary)' }} />
+                    )}
+                  </div>
+                  <div className="biz-product-body">
+                    <h3 className="biz-product-name">{product.title}</h3>
+                    <p className="biz-product-desc">{product.description}</p>
+                    <div className="biz-product-bottom">
+                      <span className="biz-product-price">
+                        ${product.price.toLocaleString('es-CO', { minimumFractionDigits: 2 })}
+                      </span>
+                      <span className={`biz-product-stock-tag ${product.stock > 0 ? 'available' : 'out'}`}>
+                        {product.stock > 0 ? 'Disponible' : 'Agotado'}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="biz-empty">
+              <PackageOpen size={56} />
+              <h3>Sin productos publicados</h3>
+              <p>Este emprendimiento aún no ha publicado productos o servicios.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default BusinessProfile;

@@ -1,9 +1,645 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useAppContext } from '../context/AppContext';
+import {
+  getProductsBySeller,
+  getBusinessByOwner,
+  getCategories,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  updateBusiness,
+} from '../services/api';
+import SearchBar from '../components/UI/SearchBar';
+import Button from '../components/UI/Button';
+import {
+  Store,
+  Package,
+  Plus,
+  Pencil,
+  Trash2,
+  Eye,
+  EyeOff,
+  X,
+  MapPin,
+  Phone,
+  Mail,
+  Instagram,
+  Facebook,
+  Image as ImageIcon,
+  TrendingUp,
+  AlertCircle,
+  PackageOpen,
+} from 'lucide-react';
+import './EntrepreneurDashboard.css';
+
+// =============================================
+// SUB-COMPONENTS: Modals
+// =============================================
+
+const Modal = ({ title, onClose, children, footer }) => (
+  <div className="entre-modal-backdrop" onClick={onClose}>
+    <div className="entre-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="entre-modal-header">
+        <h3 className="entre-modal-title">{title}</h3>
+        <button className="entre-modal-close" onClick={onClose}>
+          <X size={20} />
+        </button>
+      </div>
+      <div className="entre-modal-body">{children}</div>
+      {footer && <div className="entre-modal-footer">{footer}</div>}
+    </div>
+  </div>
+);
+
+const ConfirmModal = ({ itemName, onConfirm, onCancel }) => (
+  <Modal
+    title="Confirmar acción"
+    onClose={onCancel}
+    footer={
+      <>
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+        <Button variant="primary" onClick={onConfirm} style={{ backgroundColor: '#dc2626' }}>
+          Eliminar
+        </Button>
+      </>
+    }
+  >
+    <p className="entre-confirm-text">
+      ¿Estás seguro de que deseas eliminar <strong>{itemName}</strong>? Esta acción no se puede deshacer.
+    </p>
+  </Modal>
+);
+
+// =============================================
+// PRODUCT FORM MODAL
+// =============================================
+
+const ProductFormModal = ({ product, categories, onSave, onClose }) => {
+  const isEditing = !!product;
+  const [form, setForm] = useState(
+    isEditing
+      ? {
+          title: product.title,
+          description: product.description,
+          price: String(product.price),
+          stock: String(product.stock),
+          category: product.category,
+          imageUrl: product.imageUrl || '',
+        }
+      : { title: '', description: '', price: '', stock: '', category: '', imageUrl: '' }
+  );
+
+  const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleSubmit = () => {
+    if (!form.title.trim() || !form.price || !form.category) return;
+    onSave({
+      ...form,
+      price: parseFloat(form.price) || 0,
+      stock: parseInt(form.stock, 10) || 0,
+    });
+  };
+
+  return (
+    <Modal
+      title={isEditing ? 'Editar Producto' : 'Agregar Producto'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button variant="accent" onClick={handleSubmit}>
+            {isEditing ? 'Guardar Cambios' : 'Crear Producto'}
+          </Button>
+        </>
+      }
+    >
+      <div className="entre-form-group">
+        <label className="entre-form-label">Nombre del producto *</label>
+        <input className="entre-form-input" type="text" placeholder="Ej: Crema Hidratante Bio"
+          value={form.title} onChange={(e) => handleChange('title', e.target.value)} />
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Descripción</label>
+        <textarea className="entre-form-textarea" placeholder="Describe tu producto o servicio..."
+          value={form.description} onChange={(e) => handleChange('description', e.target.value)} />
+      </div>
+
+      <div className="entre-form-row">
+        <div className="entre-form-group">
+          <label className="entre-form-label">Precio (COP) *</label>
+          <input className="entre-form-input" type="number" min="0" step="0.01" placeholder="0.00"
+            value={form.price} onChange={(e) => handleChange('price', e.target.value)} />
+        </div>
+        <div className="entre-form-group">
+          <label className="entre-form-label">Stock disponible</label>
+          <input className="entre-form-input" type="number" min="0" placeholder="0"
+            value={form.stock} onChange={(e) => handleChange('stock', e.target.value)} />
+        </div>
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Categoría *</label>
+        <select className="entre-form-select" value={form.category}
+          onChange={(e) => handleChange('category', e.target.value)}>
+          <option value="">Seleccionar categoría</option>
+          {categories.map((cat) => (
+            <option key={cat.id} value={cat.id}>{cat.name}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">URL de la imagen</label>
+        <input className="entre-form-input" type="url" placeholder="https://ejemplo.com/imagen.jpg"
+          value={form.imageUrl} onChange={(e) => handleChange('imageUrl', e.target.value)} />
+        <p className="entre-form-hint">Pega la URL de una imagen de tu producto. En producción se usará subida de archivos.</p>
+        {form.imageUrl && (
+          <div className="entre-img-preview-wrapper">
+            <img src={form.imageUrl} alt="Preview" className="entre-img-preview"
+              onError={(e) => (e.target.style.display = 'none')} />
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+// =============================================
+// BUSINESS FORM MODAL
+// =============================================
+
+const BusinessFormModal = ({ business, onSave, onClose }) => {
+  const [form, setForm] = useState({
+    name: business?.name || '',
+    sector: business?.sector || '',
+    description: business?.description || '',
+    address: business?.address || '',
+    phone: business?.phone || '',
+    whatsapp: business?.whatsapp || '',
+    email: business?.email || '',
+    instagram: business?.socialMedia?.instagram || '',
+    facebook: business?.socialMedia?.facebook || '',
+    tiktok: business?.socialMedia?.tiktok || '',
+    imageUrl: business?.imageUrl || '',
+  });
+
+  const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) return;
+    onSave({
+      name: form.name,
+      sector: form.sector,
+      description: form.description,
+      address: form.address,
+      phone: form.phone,
+      whatsapp: form.whatsapp,
+      email: form.email,
+      socialMedia: {
+        instagram: form.instagram,
+        facebook: form.facebook,
+        tiktok: form.tiktok,
+      },
+      imageUrl: form.imageUrl,
+    });
+  };
+
+  return (
+    <Modal
+      title="Editar Información del Negocio"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button variant="accent" onClick={handleSubmit}>Guardar Cambios</Button>
+        </>
+      }
+    >
+      <div className="entre-form-row">
+        <div className="entre-form-group">
+          <label className="entre-form-label">Nombre del negocio *</label>
+          <input className="entre-form-input" type="text" placeholder="Mi Negocio"
+            value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
+        </div>
+        <div className="entre-form-group">
+          <label className="entre-form-label">Sector económico</label>
+          <select className="entre-form-select" value={form.sector}
+            onChange={(e) => handleChange('sector', e.target.value)}>
+            <option value="">Seleccionar sector</option>
+            <option value="fashion">Moda</option>
+            <option value="health-beauty">Salud y Belleza</option>
+            <option value="food">Alimentos</option>
+            <option value="services">Servicios</option>
+            <option value="home">Hogar</option>
+            <option value="restaurants">Restaurantes</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Descripción del negocio</label>
+        <textarea className="entre-form-textarea" placeholder="Describe tu emprendimiento..."
+          value={form.description} onChange={(e) => handleChange('description', e.target.value)} />
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Dirección</label>
+        <input className="entre-form-input" type="text" placeholder="Calle 30 #15-42, Soledad, Atlántico"
+          value={form.address} onChange={(e) => handleChange('address', e.target.value)} />
+      </div>
+
+      <div className="entre-form-row">
+        <div className="entre-form-group">
+          <label className="entre-form-label">Teléfono</label>
+          <input className="entre-form-input" type="tel" placeholder="+57 300 123 4567"
+            value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} />
+        </div>
+        <div className="entre-form-group">
+          <label className="entre-form-label">WhatsApp</label>
+          <input className="entre-form-input" type="tel" placeholder="+57 300 123 4567"
+            value={form.whatsapp} onChange={(e) => handleChange('whatsapp', e.target.value)} />
+        </div>
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Correo electrónico</label>
+        <input className="entre-form-input" type="email" placeholder="contacto@minegocio.com"
+          value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Instagram</label>
+        <input className="entre-form-input" type="text" placeholder="@minegocio"
+          value={form.instagram} onChange={(e) => handleChange('instagram', e.target.value)} />
+      </div>
+      <div className="entre-form-row">
+        <div className="entre-form-group">
+          <label className="entre-form-label">Facebook</label>
+          <input className="entre-form-input" type="text" placeholder="MiNegocioOficial"
+            value={form.facebook} onChange={(e) => handleChange('facebook', e.target.value)} />
+        </div>
+        <div className="entre-form-group">
+          <label className="entre-form-label">TikTok</label>
+          <input className="entre-form-input" type="text" placeholder="@minegocio"
+            value={form.tiktok} onChange={(e) => handleChange('tiktok', e.target.value)} />
+        </div>
+      </div>
+
+      <div className="entre-form-group">
+        <label className="entre-form-label">Imagen / Logo del negocio</label>
+        <input className="entre-form-input" type="url" placeholder="https://ejemplo.com/logo.jpg"
+          value={form.imageUrl} onChange={(e) => handleChange('imageUrl', e.target.value)} />
+        {form.imageUrl && (
+          <div className="entre-img-preview-wrapper">
+            <img src={form.imageUrl} alt="Preview" className="entre-img-preview"
+              onError={(e) => (e.target.style.display = 'none')} />
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+// =============================================
+// MAIN DASHBOARD COMPONENT
+// =============================================
+
+const sectorLabels = {
+  fashion: 'Moda',
+  'health-beauty': 'Salud y Belleza',
+  food: 'Alimentos',
+  services: 'Servicios',
+  home: 'Hogar',
+  restaurants: 'Restaurantes',
+};
 
 const EntrepreneurDashboard = () => {
+  const { currentUser } = useAppContext();
+
+  const [business, setBusiness] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [activeTab, setActiveTab] = useState('products');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const [showProductModal, setShowProductModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [showBusinessModal, setShowBusinessModal] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!currentUser) return;
+      setLoading(true);
+      try {
+        const [businessData, productsData, categoriesData] = await Promise.all([
+          getBusinessByOwner(currentUser.id),
+          getProductsBySeller(currentUser.id),
+          getCategories(),
+        ]);
+        setBusiness(businessData);
+        setProducts(productsData.map((p) => ({ ...p, isActive: p.isActive !== false })));
+        setCategories(categoriesData);
+      } catch (error) {
+        console.error('Error cargando datos del emprendedor:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [currentUser]);
+
+  // ---- PRODUCT HANDLERS ----
+  const handleSaveProduct = async (formData) => {
+    if (editingProduct) {
+      await updateProduct(editingProduct.id, formData);
+      setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...formData } : p));
+    } else {
+      const newProduct = await createProduct({ ...formData, sellerId: currentUser.id, isActive: true });
+      setProducts((prev) => [...prev, newProduct]);
+    }
+    setShowProductModal(false);
+    setEditingProduct(null);
+  };
+
+  const handleEditProduct = (product) => {
+    setEditingProduct(product);
+    setShowProductModal(true);
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!confirmDelete) return;
+    await deleteProduct(confirmDelete.id);
+    setProducts((prev) => prev.filter((p) => p.id !== confirmDelete.id));
+    setConfirmDelete(null);
+  };
+
+  const handleToggleProduct = (productId) => {
+    setProducts((prev) => prev.map((p) => p.id === productId ? { ...p, isActive: !p.isActive } : p));
+  };
+
+  // ---- BUSINESS HANDLERS ----
+  const handleSaveBusiness = async (formData) => {
+    if (business) {
+      await updateBusiness(business.id, formData);
+      setBusiness((prev) => ({ ...prev, ...formData }));
+    }
+    setShowBusinessModal(false);
+  };
+
+  // ---- FILTER & STATS ----
+  const filteredProducts = products.filter((p) => p.title.toLowerCase().includes(searchTerm.toLowerCase()));
+  const activeCount = products.filter((p) => p.isActive).length;
+  const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
+  const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
+
+  // ---- GUARDS ----
+  if (!currentUser || currentUser.role !== 'Entrepreneur') {
+    return (
+      <div className="container entre-empty-state" style={{ paddingTop: '6rem' }}>
+        <AlertCircle size={56} />
+        <h3>Acceso restringido</h3>
+        <p>Debes iniciar sesión como emprendedor para acceder a este panel. Usa el selector de usuario en la barra de navegación.</p>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>Cargando tu panel de emprendedor...</div>;
+  }
+
+  // ---- RENDER ----
   return (
-    <div>
-      <h1>Entrepreneur Dashboard</h1>
+    <div className="entre-dashboard container">
+      {/* ======= TOP: Business Overview + Stats ======= */}
+      <div className="entre-overview">
+        <div className="entre-business-card">
+          {business?.imageUrl ? (
+            <img src={business.imageUrl} alt={business.name} className="entre-business-avatar" />
+          ) : (
+            <div className="entre-business-avatar-placeholder"><Store size={32} /></div>
+          )}
+          <div className="entre-business-info">
+            <h1 className="entre-business-name">{business?.name || 'Mi Negocio'}</h1>
+            <p className="entre-business-sector">{sectorLabels[business?.sector] || 'Sin sector'}</p>
+            {business?.address && (
+              <p className="entre-business-address"><MapPin size={14} /> {business.address}</p>
+            )}
+          </div>
+          <Button variant="secondary" size="sm" className="entre-edit-btn" onClick={() => setShowBusinessModal(true)}>
+            <Pencil size={14} /> Editar
+          </Button>
+        </div>
+
+        <div className="entre-stats-row">
+          <div className="entre-stat-card">
+            <div className="entre-stat-value accent">{products.length}</div>
+            <div className="entre-stat-label">Productos</div>
+          </div>
+          <div className="entre-stat-card">
+            <div className="entre-stat-value green">{activeCount}</div>
+            <div className="entre-stat-label">Activos</div>
+          </div>
+          <div className="entre-stat-card">
+            <div className="entre-stat-value orange">{lowStockCount > 0 ? lowStockCount : totalStock}</div>
+            <div className="entre-stat-label">{lowStockCount > 0 ? 'Stock bajo' : 'En inventario'}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ======= TABS ======= */}
+      <div className="entre-tabs">
+        <button className={`entre-tab-btn ${activeTab === 'products' ? 'active' : ''}`} onClick={() => setActiveTab('products')}>
+          <Package size={18} /> Mis Productos
+        </button>
+        <button className={`entre-tab-btn ${activeTab === 'business' ? 'active' : ''}`} onClick={() => setActiveTab('business')}>
+          <Store size={18} /> Mi Negocio
+        </button>
+      </div>
+
+      {/* ======= TAB: PRODUCTS ======= */}
+      {activeTab === 'products' && (
+        <div>
+          <div className="entre-products-toolbar">
+            <div className="entre-products-toolbar-left">
+              <div className="entre-products-search">
+                <SearchBar value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                  onSubmit={(e) => e.preventDefault()} placeholder="Buscar en mis productos..." />
+              </div>
+              <span className="text-sm text-muted" style={{ whiteSpace: 'nowrap' }}>
+                {filteredProducts.length} producto{filteredProducts.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+            <Button variant="accent" onClick={() => { setEditingProduct(null); setShowProductModal(true); }}>
+              <Plus size={18} /> Agregar Producto
+            </Button>
+          </div>
+
+          {filteredProducts.length > 0 ? (
+            <div className="entre-products-grid">
+              {filteredProducts.map((product) => {
+                const stockClass = product.stock === 0 ? 'no-stock' : product.stock <= 5 ? 'low-stock' : 'in-stock';
+                const stockLabel = product.stock === 0 ? 'Agotado' : product.stock <= 5 ? `${product.stock} uds (bajo)` : `${product.stock} uds`;
+
+                return (
+                  <div key={product.id} className={`entre-product-card ${!product.isActive ? 'inactive' : ''}`}>
+                    <div className="entre-product-card-top">
+                      {product.imageUrl ? (
+                        <img src={product.imageUrl} alt={product.title} className="entre-product-img" />
+                      ) : (
+                        <div className="entre-product-img-placeholder"><ImageIcon size={28} /></div>
+                      )}
+                      <div className="entre-product-info">
+                        <h4 className="entre-product-title">{product.title}</h4>
+                        <p className="entre-product-desc">{product.description}</p>
+                        <div className="entre-product-meta">
+                          <span className="entre-product-price">
+                            ${product.price.toLocaleString('es-CO', { minimumFractionDigits: 2 })}
+                          </span>
+                          <span className={`entre-product-stock ${stockClass}`}>{stockLabel}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="entre-product-card-actions">
+                      <button onClick={() => handleEditProduct(product)}><Pencil size={14} /> Editar</button>
+                      <button onClick={() => handleToggleProduct(product.id)}>
+                        {product.isActive ? <><EyeOff size={14} /> Ocultar</> : <><Eye size={14} /> Mostrar</>}
+                      </button>
+                      <button className="delete-action" onClick={() => setConfirmDelete(product)}>
+                        <Trash2 size={14} /> Eliminar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="entre-empty-state">
+              <PackageOpen size={64} />
+              <h3>{searchTerm ? 'Sin resultados' : 'Aún no tienes productos'}</h3>
+              <p>{searchTerm ? 'Intenta buscar con otras palabras.' : 'Agrega tu primer producto para que los clientes lo vean en la vitrina.'}</p>
+              {!searchTerm && (
+                <Button variant="accent" onClick={() => { setEditingProduct(null); setShowProductModal(true); }}>
+                  <Plus size={18} /> Agregar Producto
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ======= TAB: BUSINESS INFO ======= */}
+      {activeTab === 'business' && (
+        <div>
+          {business ? (
+            <>
+              <div className="entre-business-section">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
+                  <div>
+                    <h2 className="entre-section-title">Información General</h2>
+                    <p className="entre-section-subtitle">Datos principales de tu negocio visibles en la vitrina pública.</p>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => setShowBusinessModal(true)}>
+                    <Pencil size={14} /> Editar
+                  </Button>
+                </div>
+                <div className="entre-info-grid">
+                  <div className="entre-info-item">
+                    <span className="entre-info-label">Nombre</span>
+                    <span className="entre-info-value">{business.name}</span>
+                  </div>
+                  <div className="entre-info-item">
+                    <span className="entre-info-label">Sector Económico</span>
+                    <span className="entre-info-value">{sectorLabels[business.sector] || 'No definido'}</span>
+                  </div>
+                  <div className="entre-info-item full-width">
+                    <span className="entre-info-label">Descripción</span>
+                    <span className="entre-info-value">{business.description || 'Sin descripción'}</span>
+                  </div>
+                  <div className="entre-info-item full-width">
+                    <span className="entre-info-label">Dirección</span>
+                    <span className="entre-info-value">
+                      <MapPin size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
+                      {business.address || 'No definida'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="entre-business-section">
+                <h2 className="entre-section-title">Contacto</h2>
+                <p className="entre-section-subtitle">Así pueden comunicarse contigo los clientes.</p>
+                <div className="entre-info-grid">
+                  <div className="entre-info-item">
+                    <span className="entre-info-label">Teléfono</span>
+                    <span className="entre-info-value">
+                      <Phone size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
+                      {business.phone || 'No definido'}
+                    </span>
+                  </div>
+                  <div className="entre-info-item">
+                    <span className="entre-info-label">WhatsApp</span>
+                    <span className="entre-info-value">{business.whatsapp || 'No definido'}</span>
+                  </div>
+                  <div className="entre-info-item">
+                    <span className="entre-info-label">Correo electrónico</span>
+                    <span className="entre-info-value">
+                      <Mail size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
+                      {business.email || 'No definido'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="entre-business-section">
+                <h2 className="entre-section-title">Redes Sociales</h2>
+                <p className="entre-section-subtitle">Tus perfiles conectados a la vitrina.</p>
+                <div className="entre-social-list">
+                  {business.socialMedia?.instagram && (
+                    <div className="entre-social-item"><Instagram size={18} /> {business.socialMedia.instagram}</div>
+                  )}
+                  {business.socialMedia?.facebook && (
+                    <div className="entre-social-item"><Facebook size={18} /> {business.socialMedia.facebook}</div>
+                  )}
+                  {business.socialMedia?.tiktok && (
+                    <div className="entre-social-item"><TrendingUp size={18} /> {business.socialMedia.tiktok}</div>
+                  )}
+                  {!business.socialMedia?.instagram && !business.socialMedia?.facebook && !business.socialMedia?.tiktok && (
+                    <p className="text-muted text-sm">No tienes redes sociales configuradas.</p>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="entre-empty-state">
+              <Store size={64} />
+              <h3>No hay información del negocio</h3>
+              <p>Configura la información de tu emprendimiento para que sea visible en la vitrina.</p>
+              <Button variant="accent" onClick={() => setShowBusinessModal(true)}>
+                <Pencil size={14} /> Configurar Negocio
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ======= MODALS ======= */}
+      {showProductModal && (
+        <ProductFormModal product={editingProduct} categories={categories}
+          onSave={handleSaveProduct} onClose={() => { setShowProductModal(false); setEditingProduct(null); }} />
+      )}
+      {showBusinessModal && (
+        <BusinessFormModal business={business} onSave={handleSaveBusiness}
+          onClose={() => setShowBusinessModal(false)} />
+      )}
+      {confirmDelete && (
+        <ConfirmModal itemName={confirmDelete.title}
+          onConfirm={handleDeleteProduct} onCancel={() => setConfirmDelete(null)} />
+      )}
     </div>
   );
 };
