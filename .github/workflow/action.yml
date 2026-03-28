@@ -22,7 +22,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Merge y Push a Main
+      - name: Merge y Push a preview
         run: |
           git checkout main
           git merge origin/dev --no-ff -m "Auto-sync Vercel"
