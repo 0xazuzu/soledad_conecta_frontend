@@ -1,0 +1,39 @@
+name: bypass
+
+on:
+  push:
+    branches:
+      - preview 
+
+jobs:
+  merge-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write 
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Importante: por defecto checkout baja la rama que disparó el evento.
+
+      - name: Configurar Git Bot
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Sincronizar cambios
+        run: |
+          # 1. Asegurarnos de tener todas las ramas remotas actualizadas
+          git fetch origin
+          
+          # 2. Forzar que la rama local 'preview' esté en la misma posición que la remota
+          git checkout preview
+          git reset --hard origin/preview
+          
+          # 3. Empujar los cambios (usamos --force si es necesario para asegurar el bypass)
+          # Añadimos [skip ci] para que GitHub Actions no se ejecute otra vez al hacer este push
+          git push origin preview --force
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
