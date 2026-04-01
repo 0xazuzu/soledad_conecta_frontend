@@ -63,9 +63,10 @@ body {
   font-family: var(--font-family);
   background-color: var(--bg-color);
   color: var(--text-primary);
-  line-height: 1.5;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+  font-size: 16px;
 }
 
 a {
@@ -132,6 +133,16 @@ img {
 .text-base { font-size: 1rem; }
 .text-lg { font-size: 1.125rem; }
 .text-muted { color: var(--text-secondary); }
+
+::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent-yellow);
+  outline-offset: 2px;
+}
 
 /* Layout Utilities */
 .flex { display: flex; }

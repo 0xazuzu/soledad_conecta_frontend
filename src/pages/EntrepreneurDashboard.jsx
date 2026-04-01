@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import {
   getProductsBySeller,
@@ -402,7 +403,14 @@ const EntrepreneurDashboard = () => {
       <div className="container entre-empty-state" style={{ paddingTop: '6rem' }}>
         <AlertCircle size={56} />
         <h3>Acceso restringido</h3>
-        <p>Debes iniciar sesión como emprendedor para acceder a este panel. Usa el selector de usuario en la barra de navegación.</p>
+        <p>
+          Debes iniciar sesión como emprendedor para acceder a este panel.{' '}
+          <Link to="/login?next=/entrepreneur">Iniciar sesión</Link>
+          {import.meta.env.DEV && (
+            <> o el modo demo en el menú de usuario (solo desarrollo).</>
+          )}
+          .
+        </p>
       </div>
     );
   }

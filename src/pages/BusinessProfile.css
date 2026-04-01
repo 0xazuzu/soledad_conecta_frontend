@@ -16,40 +16,52 @@
 }
 
 .biz-hero-banner {
-  height: 180px;
-  background: linear-gradient(135deg, var(--accent-color), #2997ff);
+  height: 220px;
+  background: linear-gradient(135deg, var(--accent-color), #2997ff, #00d2ff);
+  background-size: 200% 200%;
+  animation: gradient-anim 15s ease infinite;
   position: relative;
+}
+
+@keyframes gradient-anim {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .biz-hero-content {
-  padding: 0 2rem 2rem;
+  padding: 0 2rem 2.5rem;
   display: flex;
-  gap: 1.5rem;
-  align-items: flex-end;
-  margin-top: -50px;
+  gap: 2rem;
+  align-items: center;
+  margin-top: -60px;
   position: relative;
   z-index: 1;
-  flex-wrap: wrap;
 }
 
 .biz-hero-avatar {
-  width: 100px;
-  height: 100px;
-  border-radius: var(--radius-md);
+  width: 120px;
+  height: 120px;
+  border-radius: var(--radius-lg);
   object-fit: cover;
-  border: 4px solid var(--surface-color);
-  box-shadow: var(--shadow-md);
+  border: 6px solid var(--surface-color);
+  box-shadow: var(--shadow-lg);
   background: var(--surface-color);
   flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.biz-hero-avatar:hover {
+  transform: scale(1.05);
 }
 
 .biz-hero-avatar-placeholder {
-  width: 100px;
-  height: 100px;
-  border-radius: var(--radius-md);
+  width: 120px;
+  height: 120px;
+  border-radius: var(--radius-lg);
   background: var(--bg-color);
   border: 4px solid var(--surface-color);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -64,18 +76,25 @@
 }
 
 .biz-hero-name {
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: 2.25rem;
+  font-weight: 800;
   color: var(--text-primary);
   margin-bottom: 0.25rem;
-  line-height: 1.2;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 .biz-hero-sector {
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--accent-color);
-  font-weight: 600;
-  margin-bottom: 0.35rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+[data-theme="dark"] .biz-hero-sector {
+  color: var(--accent-yellow);
 }
 
 .biz-hero-address {

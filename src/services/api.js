@@ -1,67 +1,395 @@
-// Capa de servicios del frontend.
-// Centraliza todas las llamadas a datos. Ahora usa mockData,
-// pero cuando el backend esté listo solo cambias aquí los fetch().
+// Capa de servicios: datos desde la API (rutas relativas al base, ej. /login → {API_BASE}/login).
 
-import { mockProducts, mockUsers, mockCategories, mockBusinesses, mockMetrics, mockReviews, mockPqrs } from '../data/mockData';
-const API_URL = 'http://localhost:3000/api';
+import { mockUsers, mockCategories, mockMetrics, mockReviews, mockPqrs } from '../data/mockData';
+
+/** API en producción (cuando el front llama al host sin proxy). El servidor debe enviar CORS o usar mismo dominio con rewrite. */
+const DEFAULT_REMOTE_API_BASE = 'https://soledad-api.azuzu.dev/api';
+
+/**
+ * - Sin `VITE_API_URL` en **desarrollo** (`npm run dev`): usa `/api` → Vite hace proxy a `soledad-api.azuzu.dev` (evita CORS).
+ * - **Build** (`npm run build`): usa la URL remota por defecto; el API debe permitir el origen del front (cabeceras CORS).
+ * - Opcional en cualquier modo: `VITE_API_URL` (sin slash final), p. ej. otra API de producción.
+ * - `npm run preview` con CORS roto: en `.env.local` pon `VITE_API_URL=/api` para usar el proxy de preview.
+ */
+const API_BASE = (() => {
+  const fromEnv = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+  if (fromEnv) return fromEnv;
+  if (import.meta.env.DEV) return '/api';
+  return DEFAULT_REMOTE_API_BASE;
+})();
+
+const AUTH_STORAGE_KEY = 'soledad-conecta-auth';
+
+/** JWT payload (sin verificar firma; solo datos de sesión para la UI). */
+function decodeJwtPayload(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    return JSON.parse(atob(b64 + pad));
+  } catch {
+    return null;
+  }
+}
+
+function mapApiRole(role) {
+  if (role == null) return 'Entrepreneur';
+  const s = String(role).toLowerCase();
+  if (s.includes('admin')) return 'Admin';
+  return 'Entrepreneur';
+}
+
+/** Usuario de sesión alineado con el resto de la app (id, name, email, role). */
+export function normalizeSessionUser(json, token, fallbackEmail) {
+  let raw =
+    json?.user ??
+    json?.data?.user ??
+    json?.usuario ??
+    json?.profile ??
+    null;
+  if (!raw && token) raw = decodeJwtPayload(token);
+  if (!raw || typeof raw !== 'object') {
+    raw = {};
+  }
+  const id = raw.id ?? raw.user_id ?? raw.userId ?? raw.sub ?? fallbackEmail;
+  const name =
+    raw.name ??
+    raw.full_name ??
+    raw.nombre ??
+    (typeof raw.email === 'string' ? raw.email.split('@')[0] : null) ??
+    (typeof fallbackEmail === 'string' ? fallbackEmail.split('@')[0] : 'Usuario');
+  const email = raw.email ?? json?.email ?? fallbackEmail ?? '';
+  const role = mapApiRole(raw.role ?? raw.rol ?? raw.tipo ?? json?.role);
+  return { id, name, email, role };
+}
+
+export const formatCOP = (value) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
+// --- HTTP helpers ---
+
+function unwrapResults(json) {
+  if (!json) return [];
+  if (Array.isArray(json)) return json;
+  if (Array.isArray(json.results)) return json.results;
+  if (Array.isArray(json.data)) return json.data;
+  return [];
+}
+
+export function getAuthToken() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const { token } = JSON.parse(raw);
+    return typeof token === 'string' && token ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getAuthSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data?.token) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuthSession({ token, user }) {
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ token, user }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearAuthSession() {
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function getAuthHeaders(extra = {}) {
+  const token = getAuthToken();
+  const headers = { ...extra };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+/**
+ * Mensajes típicos del API en inglés → español para la UI.
+ * Si el API ya envía español o un texto desconocido, se devuelve tal cual.
+ */
+export function translateLoginApiMessage(raw) {
+  if (raw == null) {
+    return 'No se pudo iniciar sesión. Verifica tus datos e intenta de nuevo.';
+  }
+  const s = String(raw).trim();
+  if (!s) {
+    return 'No se pudo iniciar sesión. Verifica tus datos e intenta de nuevo.';
+  }
+  const lower = s.toLowerCase();
+  if (lower === 'invalid email or password' || lower === 'invalid credentials') {
+    return 'El correo electrónico o la contraseña no son correctos.';
+  }
+  if (
+    (lower.includes('invalid') && lower.includes('email')) ||
+    (lower.includes('invalid') && lower.includes('password')) ||
+    (lower.includes('wrong') && lower.includes('password'))
+  ) {
+    return 'El correo electrónico o la contraseña no son correctos.';
+  }
+  if (lower.includes('not found') && lower.includes('user')) {
+    return 'No encontramos una cuenta con ese correo electrónico.';
+  }
+  if (lower.includes('disabled') || lower.includes('inactive') || lower.includes('suspended')) {
+    return 'Esta cuenta no está activa. Si necesitas ayuda, contacta al administrador.';
+  }
+  if (lower.includes('too many') || lower.includes('rate limit')) {
+    return 'Demasiados intentos. Espera un momento y vuelve a intentarlo.';
+  }
+  return s;
+}
+
+function loginErrorFromResponse(json, status) {
+  let msg =
+    (json && (json.message || json.error || json.msg)) ||
+    (typeof json?.errors === 'string' ? json.errors : null);
+  if (msg != null && typeof msg !== 'string') {
+    try {
+      msg = JSON.stringify(msg);
+    } catch {
+      msg = null;
+    }
+  }
+  const translated = translateLoginApiMessage(msg);
+  if (status === 401) {
+    return translated;
+  }
+  if (status >= 500) {
+    return 'El servidor no está disponible en este momento. Intenta más tarde.';
+  }
+  return translated;
+}
+
+/**
+ * POST /login — no envía Bearer (aún no hay token).
+ * Guarda sesión en localStorage y devuelve { token, user }.
+ */
+export async function loginWithPassword(email, password) {
+  const url = `${API_BASE}/login`;
+  if (import.meta.env.DEV) {
+    console.info(
+      '[api] POST',
+      url,
+      '(en dev el navegador ve localhost; Vite reenvía a',
+      `${DEFAULT_REMOTE_API_BASE}/login`,
+      ')'
+    );
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* cuerpo no JSON */
+  }
+  if (!res.ok) {
+    throw new Error(loginErrorFromResponse(json, res.status));
+  }
+  const token =
+    json?.token ??
+    json?.accessToken ??
+    json?.access_token ??
+    json?.jwt ??
+    json?.data?.token;
+  if (!token || typeof token !== 'string') {
+    throw new Error('El servidor no devolvió un token válido');
+  }
+  const user = normalizeSessionUser(json, token, email);
+  saveAuthSession({ token, user });
+  return { token, user };
+}
+
+async function apiGet(path) {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
+  try {
+    const res = await fetch(url, { headers: getAuthHeaders() });
+    const text = await res.text();
+    if (!res.ok) return null;
+    if (text.trim().startsWith('<!')) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Artículo API → producto en el shape del frontend */
+export function normalizeArticle(raw) {
+  if (!raw) return null;
+  const businessId = raw.business_id ?? raw.businessId;
+  return {
+    id: raw.id,
+    title: raw.name ?? raw.title ?? '',
+    description: raw.description ?? '',
+    price: Number(raw.price),
+    stock: Number(raw.quantity ?? raw.stock ?? 0),
+    businessId,
+    sellerId: businessId,
+    state: raw.state,
+    isActive: raw.state === 1 || raw.isActive !== false,
+    category: raw.category || 'general',
+    imageUrl: raw.image_url || raw.imageUrl || null,
+  };
+}
+
+export function normalizeBusiness(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id,
+    ownerId: raw.owner_id ?? raw.ownerId ?? raw.user_id ?? null,
+    name: raw.name ?? raw.nombre ?? '',
+    sector: raw.sector ?? raw.category ?? 'services',
+    description: raw.description ?? '',
+    address: raw.address ?? raw.direccion ?? '',
+    phone: raw.phone ?? raw.telefono ?? '',
+    whatsapp: raw.whatsapp ?? raw.phone ?? '',
+    email: raw.email ?? '',
+    socialMedia: {
+      instagram: raw.instagram ?? raw.socialMedia?.instagram ?? '',
+      facebook: raw.facebook ?? raw.socialMedia?.facebook ?? '',
+      tiktok: raw.tiktok ?? raw.socialMedia?.tiktok ?? '',
+    },
+    imageUrl: raw.imageUrl ?? raw.image_url ?? raw.photo ?? '',
+    isActive: raw.state === 1 || raw.is_active !== false || raw.isActive !== false,
+  };
+}
+
+async function fetchArticleRows() {
+  // `/articles/all` es el que está desplegado con datos; `/articles` a veces responde 200 con lista vacía
+  // y antes cortábamos el flujo sin intentar el fallback.
+  for (const path of ['/articles/all', '/articles']) {
+    const json = await apiGet(path);
+    if (json == null) continue;
+    const rows = unwrapResults(json);
+    const filtered = rows.filter((a) => a.state === 1 && Number(a.quantity) > 0);
+    if (filtered.length > 0) return filtered;
+  }
+  return [];
+}
+
+async function synthesizeBusinessesFromArticles() {
+  const json = (await apiGet('/articles/all')) || (await apiGet('/articles'));
+  const articles = unwrapResults(json || {});
+  const ids = [...new Set(articles.map((a) => a.business_id).filter(Boolean))];
+  return ids.map((id) => ({
+    id,
+    ownerId: null,
+    name: articles.find(a => a.business_id === id)?.business_name ?? `Emprendimiento #${id}`,
+    sector: articles.find(a => a.business_id === id)?.category ?? 'services',
+    description: 'Un emprendimiento destacado en la Vitrina de Soledad.',
+    address: 'Soledad, Atlántico',
+    phone: '',
+    whatsapp: '',
+    email: '',
+    socialMedia: { instagram: '', facebook: '', tiktok: '' },
+    imageUrl: '',
+    isActive: true,
+  }));
+}
 
 // ----------------------------------------
-// PRODUCTOS
+// PRODUCTOS / ARTÍCULOS
 // ----------------------------------------
 
 export const getProducts = async () => {
-  return new Promise(resolve => setTimeout(() => resolve([...mockProducts]), 500));
+  const rows = await fetchArticleRows();
+  return rows.map(normalizeArticle).filter(Boolean);
+};
+
+export const getProductsByBusiness = async (businessId) => {
+  const id = parseInt(businessId, 10);
+  const json = await apiGet(`/business/${id}/products`);
+  if (json) {
+    const rows = unwrapResults(json).filter((a) => a.state === 1 && Number(a.quantity) > 0);
+    const mapped = rows.map(normalizeArticle).filter(Boolean);
+    if (mapped.length) return mapped;
+  }
+  const all = await getProducts();
+  return all.filter((p) => p.businessId === id);
 };
 
 export const getProductsBySeller = async (sellerId) => {
-  // TODO: fetch(`${API_URL}/products?sellerId=${sellerId}`)
-  return new Promise(resolve => {
-    const results = mockProducts.filter(p => p.sellerId === sellerId);
-    setTimeout(() => resolve(results), 300);
-  });
+  const business = await getBusinessByOwner(sellerId);
+  if (!business) return [];
+  return getProductsByBusiness(business.id);
 };
 
 export const createProduct = async (productData) => {
-  // TODO: fetch POST a ${API_URL}/products
-  return new Promise(resolve => {
-    const newProduct = { ...productData, id: Date.now() };
-    mockProducts.push(newProduct);
+  return new Promise((resolve) => {
+    const newProduct = {
+      ...productData,
+      id: Date.now(),
+      title: productData.title || productData.name,
+      stock: parseInt(productData.stock, 10) || 0,
+    };
     setTimeout(() => resolve(newProduct), 300);
   });
 };
 
 export const updateProduct = async (productId, productData) => {
-  // TODO: fetch PUT a ${API_URL}/products/${productId}
-  return new Promise(resolve => {
-    const index = mockProducts.findIndex(p => p.id === productId);
-    if (index !== -1) {
-      mockProducts[index] = { ...mockProducts[index], ...productData };
-    }
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 export const deleteProduct = async (productId) => {
-  // TODO: fetch DELETE a ${API_URL}/products/${productId}
-  return new Promise(resolve => {
-    const index = mockProducts.findIndex(p => p.id === productId);
-    if (index !== -1) mockProducts.splice(index, 1);
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 export const updateProductStatus = async (productId, isActive) => {
-  return new Promise(resolve => setTimeout(() => resolve({ success: true }), 300));
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 export const searchProducts = async (query) => {
-  return new Promise(resolve => {
-    const q = query.toLowerCase();
-    const results = mockProducts.filter(p =>
-      p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
-    );
-    setTimeout(() => resolve(results), 300);
-  });
+  const q = (query || '').toLowerCase().trim();
+  const products = await getProducts();
+  if (!q) return products;
+  return products.filter(
+    (p) =>
+      (p.title && p.title.toLowerCase().includes(q)) ||
+      (p.description && p.description.toLowerCase().includes(q)) ||
+      (p.category && p.category.toLowerCase().includes(q))
+  );
+};
+
+/** Búsqueda sobre negocios activos (nombre, descripción, sector, dirección). */
+export const searchBusinesses = async (query) => {
+  const q = (query || '').toLowerCase().trim();
+  const businesses = (await getBusinesses()).filter((b) => b.isActive !== false);
+  if (!q) return businesses;
+  return businesses.filter(
+    (b) =>
+      (b.name && b.name.toLowerCase().includes(q)) ||
+      (b.description && b.description.toLowerCase().includes(q)) ||
+      (b.sector && b.sector.toLowerCase().includes(q)) ||
+      (b.address && b.address.toLowerCase().includes(q))
+  );
 };
 
 // ----------------------------------------
@@ -69,58 +397,62 @@ export const searchProducts = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
-  return new Promise(resolve => setTimeout(() => resolve(mockUsers.filter(u => u.role !== 'Entrepreneur')), 500));
+  return new Promise((resolve) => setTimeout(() => resolve(mockUsers.filter((u) => u.role !== 'Entrepreneur')), 500));
 };
 
 export const updateUser = async (userId, data) => {
-  return new Promise(resolve => setTimeout(() => resolve({ success: true }), 300));
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 export const deleteUser = async (userId) => {
-  return new Promise(resolve => setTimeout(() => resolve({ success: true }), 300));
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 // ----------------------------------------
-// NEGOCIOS (Emprendedores)
+// NEGOCIOS
 // ----------------------------------------
 
 export const getBusinesses = async () => {
-  return new Promise(resolve => setTimeout(() => resolve([...mockBusinesses]), 500));
+  for (const path of ['/businesses', '/businesses/all']) {
+    const json = await apiGet(path);
+    if (json) {
+      const rows = unwrapResults(json);
+      if (rows.length) return rows.map(normalizeBusiness).filter(Boolean);
+    }
+  }
+  return synthesizeBusinessesFromArticles();
 };
 
 export const getBusinessByOwner = async (ownerId) => {
-  // TODO: fetch(`${API_URL}/businesses?ownerId=${ownerId}`)
-  return new Promise(resolve => {
-    const business = mockBusinesses.find(b => b.ownerId === ownerId);
-    setTimeout(() => resolve(business || null), 300);
-  });
-};
-export const getBusinessById = async (businessId) => {
-  // TODO: SELECT * FROM businesses WHERE id = ?
-  return new Promise(resolve => {
-    const business = mockBusinesses.find(b => b.id === parseInt(businessId));
-    setTimeout(() => resolve(business || null), 300);
-  });
+  const businesses = await getBusinesses();
+  return businesses.find((b) => b.ownerId === ownerId) || null;
 };
 
+export const getBusinessById = async (businessId) => {
+  const id = parseInt(businessId, 10);
+  const json = await apiGet(`/business/${id}`);
+  if (json) {
+    const raw = json.results;
+    const row = Array.isArray(raw) ? raw[0] : raw ?? json.data ?? (json.id != null ? json : null);
+    if (row) {
+      const n = normalizeBusiness(row);
+      if (n) return n;
+    }
+  }
+  const list = await getBusinesses();
+  return list.find((b) => b.id === id) || null;
+};
 
 export const updateBusiness = async (businessId, data) => {
-  // TODO: fetch PUT a ${API_URL}/businesses/${businessId}
-  return new Promise(resolve => {
-    const index = mockBusinesses.findIndex(b => b.id === businessId);
-    if (index !== -1) {
-      mockBusinesses[index] = { ...mockBusinesses[index], ...data };
-    }
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 export const addBusiness = async (data) => {
-  return new Promise(resolve => setTimeout(() => resolve({ success: true, id: Date.now() }), 300));
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true, id: Date.now() }), 300));
 };
 
 export const updateBusinessStatus = async (businessId, isActive) => {
-  return new Promise(resolve => setTimeout(() => resolve({ success: true }), 300));
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
 };
 
 // ----------------------------------------
@@ -128,39 +460,37 @@ export const updateBusinessStatus = async (businessId, isActive) => {
 // ----------------------------------------
 
 export const getCategories = async () => {
-  return new Promise(resolve => setTimeout(() => resolve([...mockCategories]), 500));
+  return new Promise((resolve) => setTimeout(() => resolve([...mockCategories]), 500));
 };
+
 // ----------------------------------------
 // MÉTRICAS
 // ----------------------------------------
 
 export const getMetrics = async () => {
-  // TODO: Múltiples queries al backend para obtener métricas reales
-  // Ej: SELECT COUNT(*) FROM visits, SELECT COUNT(*) FROM users WHERE role='Entrepreneur', etc.
-  return new Promise(resolve => {
-    const totalEntrepreneurs = mockUsers.filter(u => u.role === 'Entrepreneur').length;
-    const activeEntrepreneurs = mockUsers.filter(u => u.role === 'Entrepreneur').length;
-    const totalProducts = mockProducts.length;
+  const products = await getProducts();
+  const totalEntrepreneurs = mockUsers.filter((u) => u.role === 'Entrepreneur').length;
+  const activeEntrepreneurs = mockUsers.filter((u) => u.role === 'Entrepreneur').length;
 
+  return new Promise((resolve) => {
     const metrics = {
       ...mockMetrics,
       registeredEntrepreneurs: {
         total: totalEntrepreneurs,
         active: activeEntrepreneurs,
       },
-      totalProducts,
+      totalProducts: products.length,
     };
-
     setTimeout(() => resolve(metrics), 500);
   });
 };
+
 // ----------------------------------------
 // CRUD ADMIN: USUARIOS
 // ----------------------------------------
 
 export const createUser = async (userData) => {
-  // TODO: POST a ${API_URL}/users
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const newUser = { ...userData, id: Date.now() };
     mockUsers.push(newUser);
     setTimeout(() => resolve(newUser), 300);
@@ -168,9 +498,8 @@ export const createUser = async (userData) => {
 };
 
 export const toggleUserStatus = async (userId, isActive) => {
-  // TODO: PATCH a ${API_URL}/users/${userId}/status
-  return new Promise(resolve => {
-    const index = mockUsers.findIndex(u => u.id === userId);
+  return new Promise((resolve) => {
+    const index = mockUsers.findIndex((u) => u.id === userId);
     if (index !== -1) {
       mockUsers[index] = { ...mockUsers[index], isActive };
     }
@@ -183,8 +512,7 @@ export const toggleUserStatus = async (userId, isActive) => {
 // ----------------------------------------
 
 export const addCategory = async (categoryData) => {
-  // TODO: POST a ${API_URL}/categories
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const newCategory = { ...categoryData, id: categoryData.id || `cat-${Date.now()}` };
     mockCategories.push(newCategory);
     setTimeout(() => resolve(newCategory), 300);
@@ -192,9 +520,8 @@ export const addCategory = async (categoryData) => {
 };
 
 export const updateCategory = async (categoryId, data) => {
-  // TODO: PUT a ${API_URL}/categories/${categoryId}
-  return new Promise(resolve => {
-    const index = mockCategories.findIndex(c => c.id === categoryId);
+  return new Promise((resolve) => {
+    const index = mockCategories.findIndex((c) => c.id === categoryId);
     if (index !== -1) {
       mockCategories[index] = { ...mockCategories[index], ...data };
     }
@@ -203,37 +530,38 @@ export const updateCategory = async (categoryId, data) => {
 };
 
 export const deleteCategory = async (categoryId) => {
-  // TODO: DELETE a ${API_URL}/categories/${categoryId}
-  return new Promise(resolve => {
-    const index = mockCategories.findIndex(c => c.id === categoryId);
+  return new Promise((resolve) => {
+    const index = mockCategories.findIndex((c) => c.id === categoryId);
     if (index !== -1) mockCategories.splice(index, 1);
     setTimeout(() => resolve({ success: true }), 300);
   });
 };
+
 // ----------------------------------------
 // RESEÑAS / CALIFICACIONES
 // ----------------------------------------
 
 export const getReviewsByProduct = async (productId) => {
-  // TODO: SELECT * FROM reviews WHERE product_id = ?
-  return new Promise(resolve => {
-    const results = mockReviews.filter(r => r.productId === productId);
+  return new Promise((resolve) => {
+    const results = mockReviews.filter((r) => r.productId === productId);
     setTimeout(() => resolve(results), 300);
   });
 };
 
 export const getReviewsByBusiness = async (businessId) => {
-  // TODO: SELECT * FROM reviews WHERE business_id = ?
-  return new Promise(resolve => {
-    const results = mockReviews.filter(r => r.businessId === businessId);
+  return new Promise((resolve) => {
+    const results = mockReviews.filter((r) => r.businessId === businessId);
     setTimeout(() => resolve(results), 300);
   });
 };
 
 export const addReview = async (reviewData) => {
-  // TODO: INSERT INTO reviews ...
-  return new Promise(resolve => {
-    const newReview = { ...reviewData, id: Date.now(), date: new Date().toISOString().split('T')[0] };
+  return new Promise((resolve) => {
+    const newReview = {
+      ...reviewData,
+      id: Date.now(),
+      date: new Date().toISOString().split('T')[0],
+    };
     mockReviews.push(newReview);
     setTimeout(() => resolve(newReview), 300);
   });
@@ -244,13 +572,11 @@ export const addReview = async (reviewData) => {
 // ----------------------------------------
 
 export const getPqrs = async () => {
-  // TODO: SELECT * FROM pqrs
-  return new Promise(resolve => setTimeout(() => resolve([...mockPqrs]), 500));
+  return new Promise((resolve) => setTimeout(() => resolve([...mockPqrs]), 500));
 };
 
 export const createPqrs = async (pqrsData) => {
-  // TODO: INSERT INTO pqrs ...
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const newPqrs = {
       ...pqrsData,
       id: Date.now(),

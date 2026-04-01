@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   getBusinessById,
-  getProductsBySeller,
+  getProductsByBusiness,
   getReviewsByBusiness,
 } from '../services/api';
 import Button from '../components/UI/Button';
@@ -48,7 +48,7 @@ const BusinessProfile = () => {
 
         if (businessData) {
           const [productsData, reviewsData] = await Promise.all([
-            getProductsBySeller(businessData.ownerId),
+            getProductsByBusiness(businessData.id),
             getReviewsByBusiness(businessData.id),
           ]);
           setProducts(productsData.filter(p => p.isActive !== false));

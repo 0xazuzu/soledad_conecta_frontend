@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
-import { getReviewsByProduct, addReview } from '../services/api';
+import { getReviewsByProduct, addReview, getBusinessById, formatCOP } from '../services/api';
 import Button from '../components/UI/Button';
 import {
   ShieldCheck, ArrowLeft, Heart, ShoppingBag, Truck, Zap,
@@ -173,6 +173,7 @@ const categoryLabels = {
   services: 'Servicios',
   home: 'Hogar',
   restaurants: 'Restaurantes',
+  general: 'General',
 };
 
 // =============================================
@@ -181,9 +182,40 @@ const categoryLabels = {
 
 const ProductDetails = () => {
   const { id } = useParams();
-  const { products, users } = useAppContext();
+  const { products, users, productsLoading } = useAppContext();
+  const [businessContact, setBusinessContact] = useState(null);
 
-  const product = products.find(p => p.id === parseInt(id));
+  const product = products.find(p => p.id === parseInt(id, 10));
+
+  useEffect(() => {
+    if (!product?.businessId) {
+      setBusinessContact(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const b = await getBusinessById(product.businessId);
+        if (!cancelled && b) {
+          setBusinessContact({
+            name: b.name,
+            phone: (b.whatsapp || b.phone || '').replace(/\D/g, ''),
+          });
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [product]);
+
+  if (productsLoading) {
+    return (
+      <div className="container pd-not-found" style={{ padding: '3rem', textAlign: 'center' }}>
+        Cargando producto…
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -194,11 +226,14 @@ const ProductDetails = () => {
     );
   }
 
-  const seller = users.find(u => u.id === product.sellerId) || { name: 'Vendedor Desconocido', phone: '' };
+  const sellerFromUser = users.find(u => u.id === product.sellerId);
+  const seller = businessContact
+    ? { name: businessContact.name, phone: businessContact.phone }
+    : (sellerFromUser || { name: 'Vendedor Desconocido', phone: '' });
   const soldCount = (product.id * 7) % 500;
 
   const handleWhatsApp = () => {
-    const phone = seller.phone ? seller.phone.replace(/\D/g, '') : '';
+    const phone = String(seller.phone ?? '').replace(/\D/g, '');
     const text = encodeURIComponent(`Hola ${seller.name}, me interesa el producto "${product.title}" que vi en Soledad Conecta.`);
     window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
   };
@@ -238,21 +273,12 @@ const ProductDetails = () => {
           {/* Price */}
           <div className="pd-price-section">
             <div className="pd-price">
-              $ {product.price.toLocaleString('es-ES', { minimumFractionDigits: 2 })}
-            </div>
-            <div className="pd-installments">
-              en <span className="pd-installments-highlight">3 cuotas sin interés</span> de ${(product.price / 3).toLocaleString('es-ES', { minimumFractionDigits: 2 })}
+              {formatCOP(product.price)}
             </div>
           </div>
 
           {/* Shipping */}
-          <div className="pd-shipping">
-            <Truck size={22} className="pd-shipping-icon" />
-            <div>
-              <div className="pd-shipping-title">Llega gratis mañana <Zap size={13} style={{ display: 'inline', fill: '#25D366' }} /></div>
-              <p className="pd-shipping-sub">Comprando dentro de las próximas 5 horas</p>
-            </div>
-          </div>
+
 
           {/* Stock */}
           <div className="pd-stock-section">
@@ -268,7 +294,11 @@ const ProductDetails = () => {
           </div>
 
           {/* WhatsApp Button */}
-          <button className="pd-whatsapp-btn" onClick={handleWhatsApp} disabled={product.stock === 0}>
+          <button
+            className="pd-whatsapp-btn"
+            onClick={handleWhatsApp}
+            disabled={product.stock === 0 || !String(seller.phone ?? '').replace(/\D/g, '')}
+          >
             <MessageCircle size={20} />
             {product.stock > 0 ? 'Contactar por WhatsApp' : 'Agotado'}
           </button>

@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
+import { formatCOP } from '../services/api';
+import Modal from '../components/UI/Modal';
+import Button from '../components/UI/Button';
+import { useEffect } from 'react';
 import { 
   Shirt, 
   Sparkles, 
@@ -11,7 +15,10 @@ import {
   ShoppingBag, 
   ChevronRight,
   ArrowRight,
+  Store,
+  Compass
 } from 'lucide-react';
+import Skeleton from '../components/UI/Skeleton';
 import './Home.css';
 
 const iconMap = {
@@ -24,28 +31,98 @@ const iconMap = {
 };
 
 const Home = () => {
-  const { products, categories } = useAppContext();
+  const { products, categories, productsLoading } = useAppContext();
   const [activeCategory, setActiveCategory] = useState(null);
+  const [showWelcome, setShowWelcome] = useState(false);
 
-  const displayProducts = activeCategory 
+  useEffect(() => {
+    const hasVisited = localStorage.getItem('soledad-conecta-visited');
+    if (!hasVisited) {
+      setTimeout(() => setShowWelcome(true), 1500);
+      localStorage.setItem('soledad-conecta-visited', 'true');
+    }
+  }, []);
+
+  const displayProducts = activeCategory
     ? products.filter(p => p.category === activeCategory)
     : products;
 
-  const activeCategoryName = activeCategory 
-    ? categories.find(c => c.id === activeCategory)?.name 
+  const activeCategoryName = activeCategory
+    ? categories.find(c => c.id === activeCategory)?.name
     : null;
+
+  if (productsLoading) {
+    return (
+      <div className="container home-page">
+        <div className="home-hero">
+          <Skeleton height="150px" borderRadius="var(--radius-lg)" />
+        </div>
+        <div className="home-layout">
+          <aside className="home-sidebar">
+            <Skeleton height="300px" />
+          </aside>
+          <div className="home-main">
+            <div className="home-products-grid">
+              {[1, 2, 3, 4, 5, 6].map(i => (
+                <div key={i} className="home-product-card">
+                  <Skeleton height="220px" borderRadius="0" />
+                  <div style={{ padding: '1rem' }}>
+                    <Skeleton width="80%" height="24px" />
+                    <Skeleton width="90%" height="16px" style={{ marginTop: '10px' }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container home-page">
-      {/* Hero Banner */}
-      <div className="home-hero">
-        <h1 className="home-hero-title">
-          Vitrina Empresarial Digital de <span>Soledad</span>
-        </h1>
-        <p className="home-hero-subtitle">
-          Explora los emprendimientos y productos de los microempresarios de nuestro municipio.
-        </p>
-      </div>
+      <Modal
+        isOpen={showWelcome}
+        onClose={() => setShowWelcome(false)}
+        title="¡Bienvenido a Soledad Conecta!"
+        footer={
+          <Button variant="accent" onClick={() => setShowWelcome(false)} style={{ width: '100%' }}>
+            ¡Empezar a explorar!
+          </Button>
+        }
+      >
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>👋</div>
+          <p style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
+            Tu conexión con el emprendimiento local.
+          </p>
+          <p style={{ color: 'var(--text-secondary)' }}>
+            Esta plataforma ha sido creada para que descubras los mejores productos y servicios de nuestra gente en Soledad. 
+            ¡Apoyemos lo nuestro!
+          </p>
+        </div>
+      </Modal>
+
+      <section className="home-hero" aria-label="Introducción">
+        <div className="home-hero-bg" />
+        <div className="home-hero-content">
+          <div className="home-hero-tag">
+            <Compass size={14} /> EXPLORA SOLEDAD
+          </div>
+          <h1 className="home-hero-title">
+            Vitrina Empresarial Digital de <span>Soledad</span>
+          </h1>
+          <p className="home-hero-subtitle">
+            Descubre y contacta directamente a los emprendedores que hacen crecer nuestro municipio.
+          </p>
+          <div className="home-hero-actions">
+            <Link to="/emprendimientos" className="home-hero-btn home-hero-btn-accent">
+              <Store size={18} aria-hidden />
+              Explorar Emprendimientos
+            </Link>
+          </div>
+        </div>
+      </section>
 
       {/* Layout: Sidebar + Products */}
       <div className="home-layout">
@@ -108,7 +185,7 @@ const Home = () => {
                       </div>
                     )}
                     <div className="home-product-price-tag">
-                      ${product.price.toFixed(2)}
+                      {formatCOP(product.price)}
                     </div>
                   </div>
 

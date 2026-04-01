@@ -4,45 +4,6 @@ export const mockUsers = [
   { id: 3, role: 'Entrepreneur', name: 'Carlos Perez', phone: '+573009876543' },
 ];
 
-export const mockBusinesses = [
-  {
-    id: 1,
-    ownerId: 2,
-    name: 'Ana Style Beauty',
-    sector: 'health-beauty',
-    description: 'Somos una tienda especializada en productos de belleza y cuidado personal 100% naturales. Ofrecemos cremas, aceites esenciales y tratamientos faciales artesanales.',
-    address: 'Calle 30 #15-42, Soledad, Atlántico',
-    phone: '+573001234567',
-    whatsapp: '+573001234567',
-    email: 'ana@anastyle.com',
-    socialMedia: {
-      instagram: '@anastylebeauty',
-      facebook: 'AnastyleBeauty',
-      tiktok: '@anastyle',
-    },
-    imageUrl: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&q=80&w=400',
-    isActive: true,
-  },
-  {
-    id: 2,
-    ownerId: 3,
-    name: 'Carlos Gourmet',
-    sector: 'restaurants',
-    description: 'Restaurante de comida artesanal y gourmet. Hamburguesas, wraps y ensaladas preparadas con ingredientes frescos del día. Servicio a domicilio disponible.',
-    address: 'Carrera 20 #45-10, Soledad, Atlántico',
-    phone: '+573009876543',
-    whatsapp: '+573009876543',
-    email: 'carlos@carlosgourmet.com',
-    socialMedia: {
-      instagram: '@carlosgourmet',
-      facebook: 'CarlosGourmetSoledad',
-      tiktok: '',
-    },
-    imageUrl: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&q=80&w=400',
-    isActive: true,
-  },
-];
-
 export const mockCategories = [
   { id: 'fashion', name: 'Moda', icon: 'Shirt' },
   { id: 'health-beauty', name: 'Salud y Belleza', icon: 'Sparkles' },
@@ -52,68 +13,6 @@ export const mockCategories = [
   { id: 'restaurants', name: 'Restaurantes', icon: 'Coffee' },
 ];
 
-export const mockProducts = [
-  {
-    id: 101,
-    sellerId: 2,
-    title: 'Auriculares Premium Style',
-    description: 'Auriculares con cancelación de ruido activa y diseño elegante minimalista.',
-    price: 150.00,
-    category: 'fashion',
-    stock: 15,
-    imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=400',
-  },
-  {
-    id: 102,
-    sellerId: 2,
-    title: 'Crema Hidratante Bio',
-    description: 'Crema facial hidratante 100% natural para todo tipo de pieles.',
-    price: 25.50,
-    category: 'health-beauty',
-    stock: 22,
-    imageUrl: 'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&q=80&w=400',
-  },
-  {
-    id: 103,
-    sellerId: 3,
-    title: 'Mesa Auxiliar Madera',
-    description: 'Diseño escandinavo, madera de roble sostenible.',
-    price: 85.00,
-    category: 'home',
-    stock: 4,
-    imageUrl: 'https://images.unsplash.com/photo-1532372320572-cda25653dbf2?auto=format&fit=crop&q=80&w=400',
-  },
-  {
-    id: 104,
-    sellerId: 3,
-    title: 'Hamburguesa Artesanal Doble',
-    description: 'Doble carne, queso cheddar, cebolla caramelizada y papas.',
-    price: 12.00,
-    category: 'restaurants',
-    stock: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=400',
-  },
-  {
-    id: 105,
-    sellerId: 2,
-    title: 'Consultoría Marketing Digital',
-    description: 'Asesoría de 1 hora para optimizar tus redes sociales.',
-    price: 50.00,
-    category: 'services',
-    stock: 0,
-    imageUrl: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&q=80&w=400',
-  },
-  {
-    id: 106,
-    sellerId: 3,
-    title: 'Granola Casera 500g',
-    description: 'Mix de avena, nueces, almendras y miel.',
-    price: 8.50,
-    category: 'food',
-    stock: 10,
-    imageUrl: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&q=80&w=400',
-  }
-];
 export const mockMetrics = {
   visitors: {
     total: 12847,

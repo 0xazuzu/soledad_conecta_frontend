@@ -1,0 +1,31 @@
+.skeleton-loader {
+  background: linear-gradient(
+    90deg,
+    var(--bg-color) 25%,
+    var(--border-color) 50%,
+    var(--bg-color) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s infinite linear;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+[data-theme="dark"] .skeleton-loader {
+  background: linear-gradient(
+    90deg,
+    #1a2038 25%,
+    #2a3150 50%,
+    #1a2038 75%
+  );
+  background-size: 200% 100%;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

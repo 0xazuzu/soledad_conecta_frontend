@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MessageSquarePlus, Home, ShoppingBag, BarChart3, Shield } from 'lucide-react';
+import { Heart, MessageSquarePlus, Home, ShoppingBag, BarChart3, Shield, Store } from 'lucide-react';
 import './Footer.css';
 
 const Footer = () => {
@@ -28,7 +28,8 @@ const Footer = () => {
           <div className="footer-links-col">
             <span className="footer-links-title">Navegación</span>
             <Link to="/" className="footer-link"><Home size={14} /> Vitrina</Link>
-            <Link to="/search" className="footer-link"><ShoppingBag size={14} /> Productos</Link>
+            <Link to="/emprendimientos" className="footer-link"><Store size={14} /> Emprendimientos</Link>
+            <Link to="/search" className="footer-link"><ShoppingBag size={14} /> Buscar productos</Link>
             <Link to="/pqrs" className="footer-link"><MessageSquarePlus size={14} /> PQRS</Link>
           </div>
 
@@ -45,7 +46,7 @@ const Footer = () => {
           <p className="footer-copyright">
             &copy; {new Date().getFullYear()} Soledad Conecta. Hecho con
             <Heart size={12} className="footer-heart" fill="currentColor" />
-            para la comunidad.
+            por <a href="https://lepravda.net" target="_blank" rel="noopener noreferrer">LePravda Group</a> para la comunidad.
           </p>
           <span className="footer-alcaldia">
             Alcaldía de Soledad &bull; Atlántico, Colombia
