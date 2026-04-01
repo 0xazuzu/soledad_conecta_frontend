@@ -3,10 +3,10 @@
 import { mockUsers, mockCategories, mockMetrics, mockReviews, mockPqrs } from '../data/mockData';
 
 /** API en producción (cuando el front llama al host sin proxy). El servidor debe enviar CORS o usar mismo dominio con rewrite. */
-const DEFAULT_REMOTE_API_BASE = 'https://soledad-api.azuzu.dev/api';
+const DEFAULT_REMOTE_API_BASE = 'https://soledad-back.azuzu.dev/api';
 
 /**
- * - Sin `VITE_API_URL` en **desarrollo** (`npm run dev`): usa `/api` → Vite hace proxy a `soledad-api.azuzu.dev` (evita CORS).
+ * - Sin `VITE_API_URL` en **desarrollo** (`npm run dev`): usa `/api` → Vite hace proxy a `soledad-back.azuzu.dev` (evita CORS).
  * - **Build** (`npm run build`): usa la URL remota por defecto; el API debe permitir el origen del front (cabeceras CORS).
  * - Opcional en cualquier modo: `VITE_API_URL` (sin slash final), p. ej. otra API de producción.
  * - `npm run preview` con CORS roto: en `.env.local` pon `VITE_API_URL=/api` para usar el proxy de preview.

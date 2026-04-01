@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /** Origen del API (sin path). El navegador pide `/api/...` al dev server y Vite reenvía a `{SOLEDAD_API}/api/...`. */
-const SOLEDAD_API = 'https://soledad-api.azuzu.dev'
+const SOLEDAD_API = 'https://soledad-back.azuzu.dev'
 
 const apiProxy = {
   target: SOLEDAD_API,
