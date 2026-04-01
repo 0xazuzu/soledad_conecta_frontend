@@ -283,20 +283,14 @@ export function normalizeBusiness(raw) {
 }
 
 async function fetchArticleRows() {
-  // `/articles/all` es el que está desplegado con datos; `/articles` a veces responde 200 con lista vacía
-  // y antes cortábamos el flujo sin intentar el fallback.
-  for (const path of ['/articles/all', '/articles']) {
-    const json = await apiGet(path);
-    if (json == null) continue;
-    const rows = unwrapResults(json);
-    const filtered = rows.filter((a) => a.state === 1 && Number(a.quantity) > 0);
-    if (filtered.length > 0) return filtered;
-  }
-  return [];
+  const json = await apiGet('/articles');
+  if (json == null) return [];
+  const rows = unwrapResults(json);
+  return rows.filter((a) => a.state === 1 && Number(a.quantity) > 0);
 }
 
 async function synthesizeBusinessesFromArticles() {
-  const json = (await apiGet('/articles/all')) || (await apiGet('/articles'));
+  const json = await apiGet('/articles');
   const articles = unwrapResults(json || {});
   const ids = [...new Set(articles.map((a) => a.business_id).filter(Boolean))];
   return ids.map((id) => ({
