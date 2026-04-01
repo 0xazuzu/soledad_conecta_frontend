@@ -23,14 +23,17 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Sincronizar y Forzar Despliegue
+      - name: Sincronizar cambios a Preview
         run: |
-          git fetch origin dev preview
+          # 1. Asegurar que conocemos las ramas
+          git fetch origin main dev preview
+          
+          # 2. Ir a la rama preview
           git checkout preview
           
-          # Fusionamos dev (o la rama que quieras) en preview
-          git merge origin/dev --no-ff -m "Manual bypass trigger [skip ci]"
+          # 3. Fusionar lo que llegó (o de dev)
+          # Usamos --no-ff para que Vercel vea un nuevo commit de merge
+          git merge origin/dev --no-ff -m "Manual bypass to Vercel [skip ci]"
           
-          # Al usar el PAT en el checkout, este push "engañará" a Vercel 
-          # y lo tomará como un cambio válido para desplegar.
+          # 4. Push final
           git push origin preview
