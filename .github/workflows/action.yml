@@ -23,17 +23,10 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Sincronizar cambios a Preview
+      - name: Sincronizar cambios dinámicos
         run: |
-          # 1. Asegurar que conocemos las ramas
-          git fetch origin main dev preview
-          
-          # 2. Ir a la rama preview
+          git fetch origin preview
           git checkout preview
-          
-          # 3. Fusionar lo que llegó (o de dev)
-          # Usamos --no-ff para que Vercel vea un nuevo commit de merge
-          git merge origin/dev --no-ff -m "Manual bypass to Vercel [skip ci]"
-          
-          # 4. Push final
+          git reset --hard origin/preview
+          git commit --allow-empty -m "Triggering Vercel Deployment [skip ci]"
           git push origin preview
