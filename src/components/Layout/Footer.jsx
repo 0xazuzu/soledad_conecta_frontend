@@ -1,32 +1,55 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MessageSquarePlus } from 'lucide-react';
+import { Heart, MessageSquarePlus, Home, ShoppingBag, BarChart3, Shield } from 'lucide-react';
 import './Footer.css';
 
 const Footer = () => {
   return (
     <footer className="footer-container">
       <div className="container footer-content">
-        <div className="footer-brand">
-          <span className="footer-logo">Soledad Conecta</span>
-          <p className="footer-text">
-            Conectando emprendedores con clientes, de manera simple y elegante.
-          </p>
+        {/* Top Row */}
+        <div className="footer-top">
+          {/* Brand */}
+          <div className="footer-brand">
+            <div className="footer-logo">
+              <span className="footer-logo-soledad">SOLEDAD</span>
+              <span className="footer-logo-conecta">CONECTA</span>
+            </div>
+            <p className="footer-text">
+              Vitrina Empresarial Digital del municipio de Soledad. Conectando emprendedores con clientes de manera simple y directa.
+            </p>
+            <Link to="/pqrs" className="footer-pqrs-link">
+              <MessageSquarePlus size={15} />
+              PQRS
+            </Link>
+          </div>
+
+          {/* Navigation Links */}
+          <div className="footer-links-col">
+            <span className="footer-links-title">Navegación</span>
+            <Link to="/" className="footer-link"><Home size={14} /> Vitrina</Link>
+            <Link to="/search" className="footer-link"><ShoppingBag size={14} /> Productos</Link>
+            <Link to="/pqrs" className="footer-link"><MessageSquarePlus size={14} /> PQRS</Link>
+          </div>
+
+          {/* Institutional Links */}
+          <div className="footer-links-col">
+            <span className="footer-links-title">Institucional</span>
+            <Link to="/admin" className="footer-link"><Shield size={14} /> Panel Admin</Link>
+            <Link to="/admin/metrics" className="footer-link"><BarChart3 size={14} /> Métricas</Link>
+          </div>
         </div>
 
-        <div className="footer-links">
-          <Link to="/pqrs" className="footer-pqrs-link">
-            <MessageSquarePlus size={16} />
-            Peticiones, Quejas, Reclamos y Sugerencias (PQRS)
-          </Link>
-        </div>
-
+        {/* Bottom Bar */}
         <div className="footer-bottom">
           <p className="footer-copyright">
-            &copy; {new Date().getFullYear()} Soledad Conecta. Creado con
-            <Heart size={14} className="heart-icon" />
+            &copy; {new Date().getFullYear()} Soledad Conecta. Hecho con
+            <Heart size={12} className="footer-heart" fill="currentColor" />
             para la comunidad.
           </p>
+          <span className="footer-alcaldia">
+            Alcaldía de Soledad &bull; Atlántico, Colombia
+          </span>
         </div>
       </div>
     </footer>

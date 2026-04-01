@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Search, Sun, Moon, ShoppingBag, User } from 'lucide-react';
+import { Search, Sun, Moon, User } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import Button from '../UI/Button';
 import SearchBar from '../UI/SearchBar';
 import './Navbar.css';
 
@@ -26,36 +25,34 @@ const Navbar = () => {
       <div className="container nav-content">
         {/* Logo */}
         <Link to="/" className="nav-logo">
-          <ShoppingBag size={24} className="nav-logo-icon" />
-          <span className="nav-logo-text">Antigravity Market</span>
+          <span className="nav-logo-text-soledad">SOLEDAD</span>
+          <span className="nav-logo-text-conecta">CONECTA</span>
         </Link>
 
-        {/* Search Bar - Oculto en dashboards porque tienen el suyo propio */}
+        {/* Search Bar */}
         {!hideSearch ? (
-          <div className="nav-search-form" style={{ flex: 1, maxWidth: '400px', margin: '0 2rem' }}>
+          <div className="nav-search-wrapper">
             <SearchBar 
               value={searchTerm} 
               onChange={(e) => setSearchTerm(e.target.value)} 
               onSubmit={handleSearch} 
-              placeholder="Buscar productos, marcas y más..."
+              placeholder="Buscar productos, emprendimientos..."
             />
           </div>
         ) : (
-          <div style={{ flex: 1 }}></div> /* Espaciador para mantener el layout */
+          <div className="nav-spacer" />
         )}
 
         {/* Actions */}
         <div className="nav-actions">
-          {/* Theme Toggle */}
-          <button onClick={toggleTheme} className="theme-toggle-btn" aria-label="Toggle theme">
-            {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+          <button onClick={toggleTheme} className="theme-toggle-btn" aria-label="Cambiar tema">
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
 
-          {/* User / Role Switcher (MVP Demo) */}
           <div className="role-switcher-dropdown">
             <button className="user-menu-btn">
-              <User size={20} />
-              <span className="user-name">
+              <User size={16} />
+              <span className="user-name-text">
                 {currentUser ? currentUser.name : 'Invitado'}
               </span>
             </button>
