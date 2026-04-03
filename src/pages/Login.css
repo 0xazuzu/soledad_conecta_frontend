@@ -83,6 +83,10 @@
   box-shadow: 0 0 0 3px var(--accent-yellow-soft);
 }
 
+[data-theme='dark'] .login-input:focus {
+  border-color: var(--accent-yellow);
+}
+
 .login-error {
   margin: 0;
   font-size: 0.9rem;

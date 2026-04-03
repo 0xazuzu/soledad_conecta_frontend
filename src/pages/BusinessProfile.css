@@ -270,6 +270,10 @@
   border-color: var(--accent-color);
 }
 
+[data-theme="dark"] .biz-product-card:hover {
+  border-color: var(--accent-yellow);
+}
+
 .biz-product-img-wrap {
   height: 180px;
   background: var(--bg-color);

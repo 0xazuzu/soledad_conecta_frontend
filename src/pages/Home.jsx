@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { formatCOP } from '../services/api';
 import Modal from '../components/UI/Modal';
@@ -16,7 +16,12 @@ import {
   ChevronRight,
   ArrowRight,
   Store,
-  Compass
+  Compass,
+  Wallet,
+  Tag,
+  TrendingUp,
+  History,
+  Heart
 } from 'lucide-react';
 import Skeleton from '../components/UI/Skeleton';
 import './Home.css';
@@ -32,6 +37,7 @@ const iconMap = {
 
 const Home = () => {
   const { products, categories, productsLoading } = useAppContext();
+  const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
 
@@ -51,36 +57,26 @@ const Home = () => {
     ? categories.find(c => c.id === activeCategory)?.name
     : null;
 
+  // Mock data for groups based on current products
+  const recentlyViewed = products.slice(0, 1);
+  const favorites = products.slice(1, 2);
+  const interested = products.slice(2, 3);
+  const under40k = products.filter(p => p.price < 40000);
+  const topSellers = products.slice(3, 4);
+
   if (productsLoading) {
     return (
-      <div className="container home-page">
-        <div className="home-hero">
-          <Skeleton height="150px" borderRadius="var(--radius-lg)" />
-        </div>
-        <div className="home-layout">
-          <aside className="home-sidebar">
-            <Skeleton height="300px" />
-          </aside>
-          <div className="home-main">
-            <div className="home-products-grid">
-              {[1, 2, 3, 4, 5, 6].map(i => (
-                <div key={i} className="home-product-card">
-                  <Skeleton height="220px" borderRadius="0" />
-                  <div style={{ padding: '1rem' }}>
-                    <Skeleton width="80%" height="24px" />
-                    <Skeleton width="90%" height="16px" style={{ marginTop: '10px' }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      <div className="home-page-wrapper">
+        <div className="container">
+          <Skeleton height="400px" borderRadius="var(--radius-lg)" style={{ marginBottom: '2rem', marginTop: '1rem' }} />
+          <Skeleton height="300px" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="container home-page">
+    <div className="home-page-wrapper">
       <Modal
         isOpen={showWelcome}
         onClose={() => setShowWelcome(false)}
@@ -103,111 +99,99 @@ const Home = () => {
         </div>
       </Modal>
 
-      <section className="home-hero" aria-label="Introducción">
-        <div className="home-hero-bg" />
-        <div className="home-hero-content">
-          <div className="home-hero-tag">
-            <Compass size={14} /> EXPLORA SOLEDAD
-          </div>
-          <h1 className="home-hero-title">
-            Vitrina Empresarial Digital de <span>Soledad</span>
-          </h1>
-          <p className="home-hero-subtitle">
-            Descubre y contacta directamente a los emprendedores que hacen crecer nuestro municipio.
-          </p>
-          <div className="home-hero-actions">
-            <Link to="/emprendimientos" className="home-hero-btn home-hero-btn-accent">
-              <Store size={18} aria-hidden />
-              Explorar Emprendimientos
-            </Link>
+      {/* Main Banner */}
+      <section className="home-banner-section">
+        <div className="container">
+          <div className="home-banner-slide">
+            <div className="banner-content">
+              <div className="banner-badge">
+                <Compass size={14} /> EXPLORA SOLEDAD
+              </div>
+              <h1>Vitrina Empresarial Digital de <span>Soledad</span></h1>
+              <p className="banner-subtitle">Descubre y contacta directamente a los emprendedores que hacen crecer nuestro municipio.</p>
+              <div className="banner-actions">
+                <Link to="/emprendimientos" className="banner-btn">
+                  <Store size={20} /> Explorar Emprendimientos
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Layout: Sidebar + Products */}
-      <div className="home-layout">
-        
-        {/* Sidebar - Categories */}
-        <aside className="home-sidebar">
-          <div className="home-sidebar-header">Categorías</div>
-          <ul className="home-sidebar-list">
-            <li>
-              <button 
-                className={`home-cat-btn ${activeCategory === null ? 'active' : ''}`}
-                onClick={() => setActiveCategory(null)}
-              >
-                <div className="cat-icon"><ShoppingBag size={16} /></div>
-                <span className="cat-name">Todos</span>
-                <ChevronRight size={15} className="cat-arrow" />
-              </button>
-            </li>
-            {categories.map((cat) => {
-              const IconComponent = iconMap[cat.icon] || ShoppingBag;
-              const isActive = activeCategory === cat.id;
-              return (
-                <li key={cat.id}>
-                  <button 
-                    className={`home-cat-btn ${isActive ? 'active' : ''}`}
-                    onClick={() => setActiveCategory(cat.id)}
-                  >
-                    <div className="cat-icon"><IconComponent size={16} /></div>
-                    <span className="cat-name">{cat.name}</span>
-                    <ChevronRight size={15} className="cat-arrow" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
 
-        {/* Main Content */}
-        <div className="home-main">
-          <div className="home-main-header">
-            <h2 className="home-main-title">
-              {activeCategoryName ? activeCategoryName : 'Todos los Productos'}
-            </h2>
-            <span className="home-products-count">
-              {displayProducts.length} producto{displayProducts.length !== 1 ? 's' : ''}
-            </span>
+
+      <div className="container" style={{ marginTop: '2rem' }}>
+        {/* Horizontal Product Strip: Inspirado en lo último que viste */}
+        <section className="home-horizontal-section" aria-label="Productos recomendados">
+          <div className="section-header">
+             <h2>Inspirado en lo último que viste</h2>
+             <Link to="/search" className="see-all">Ver historial</Link>
           </div>
+          <div className="horizontal-scroll-container">
+            {products.slice(0, 10).map(product => (
+              <Link 
+                to={`/product/${product.id}`} 
+                key={product.id} 
+                className="scroll-product-card"
+                aria-label={`Ver detalles de ${product.title}`}
+              >
+                <div className="scroll-product-img">
+                  <img src={product.imageUrl} alt={product.title} />
+                </div>
+                <div className="scroll-product-info">
+                  <h3 className="scroll-product-title">{product.title}</h3>
+                  {product.oldPrice && <span className="scroll-product-old-price">{formatCOP(product.oldPrice)}</span>}
+                  <div className="scroll-product-price-row">
+                    <span className="scroll-product-price">{formatCOP(product.price)}</span>
+                    {product.discount && <span className="scroll-product-discount" aria-label="Descuento">{product.discount}% OFF</span>}
+                  </div>
+                  <span className="scroll-product-shipping">Envío gratis</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
 
-          {displayProducts.length > 0 ? (
-            <div className="home-products-grid">
-              {displayProducts.map(product => (
-                <div key={product.id} className="home-product-card">
-                  {/* Image */}
-                  <div className="home-product-img-wrap">
-                    {product.imageUrl ? (
+        {/* Regular Grid for All Products (optional search view) */}
+        {!activeCategory && (
+            <div className="home-main-section">
+              <div className="section-header">
+                <h2>Ver todas las ofertas</h2>
+                <Link to="/search" className="see-all">Ver catálogo completo <ArrowRight size={14} /></Link>
+              </div>
+              <div className="home-products-grid">
+                {products.slice(0, 8).map(product => (
+                  <div key={product.id} className="home-product-card">
+                    <div className="home-product-img-wrap">
                       <img src={product.imageUrl} alt={product.title} />
-                    ) : (
-                      <div className="home-product-img-placeholder">
-                        <ShoppingBag size={48} />
-                      </div>
-                    )}
-                    <div className="home-product-price-tag">
-                      {formatCOP(product.price)}
+                      <div className="home-product-price-tag">{formatCOP(product.price)}</div>
+                    </div>
+                    <div className="home-product-body">
+                      <h3 className="home-product-title">{product.title}</h3>
+                      <p className="home-product-desc">{product.description}</p>
+                      <Link 
+                        to={`/product/${product.id}`} 
+                        className="home-product-link"
+                        aria-label={`Ver detalles de ${product.title}`}
+                      >
+                        Ver Detalles <ArrowRight size={16} />
+                      </Link>
                     </div>
                   </div>
-
-                  {/* Body */}
-                  <div className="home-product-body">
-                    <h3 className="home-product-title">{product.title}</h3>
-                    <p className="home-product-desc">{product.description}</p>
-                    <Link to={`/product/${product.id}`} className="home-product-link">
-                      Ver Detalles <ArrowRight size={16} />
-                    </Link>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
+              <div className="home-view-all-footer">
+                <Button 
+                  variant="outline" 
+                  onClick={() => navigate('/search')}
+                  style={{ marginTop: '2rem', padding: '1rem 3rem' }}
+                >
+                  Ver Catálogo Completo <ArrowRight size={18} />
+                </Button>
+              </div>
             </div>
-          ) : (
-            <div className="home-empty-state">
-              <ShoppingBag size={56} />
-              <h2>No hay productos</h2>
-              <p>No encontramos productos en esta categoría todavía.</p>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

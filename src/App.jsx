@@ -20,9 +20,12 @@ function App() {
     <AppProvider>
       <Router>
         <div className="app-container">
+          <a href="#main-content" className="skip-to-content">
+            Ir al contenido principal
+          </a>
           <Navbar />
           <ToastContainer />
-          <main className="main-content">
+          <main className="main-content" id="main-content">
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
