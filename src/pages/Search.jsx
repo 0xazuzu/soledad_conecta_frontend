@@ -4,6 +4,8 @@ import { Store } from 'lucide-react';
 import { searchProducts, searchBusinesses, formatCOP } from '../services/api';
 import './Search.css';
 
+import Skeleton, { ProductCardSkeleton, BusinessCardSkeleton } from '../components/UI/Skeleton';
+
 const sectorLabels = {
   fashion: 'Moda',
   'health-beauty': 'Salud y Belleza',
@@ -72,7 +74,24 @@ const Search = () => {
       </header>
 
       {loading ? (
-        <div className="search-loading">Buscando productos y emprendimientos…</div>
+        <div className="search-sections">
+           <section className="search-section">
+             <div className="search-section-head">
+               <Skeleton width="150px" height="1.5rem" />
+             </div>
+             <div className="businesses-grid">
+               {[1, 2, 3].map(i => <BusinessCardSkeleton key={i} />)}
+             </div>
+           </section>
+           <section className="search-section">
+             <div className="search-section-head">
+               <Skeleton width="150px" height="1.5rem" />
+             </div>
+             <div className="products-grid">
+               {[1, 2, 3, 4].map(i => <ProductCardSkeleton key={i} />)}
+             </div>
+           </section>
+        </div>
       ) : !hasAny ? (
         <div className="search-empty">
           <h2>No encontramos resultados</h2>

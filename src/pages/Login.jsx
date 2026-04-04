@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { LogIn, AlertCircle } from 'lucide-react';
+import { LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { getAuthToken } from '../services/api';
 import Button from '../components/UI/Button';
@@ -23,6 +23,7 @@ const Login = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldError, setFieldError] = useState('');
   const [errorModal, setErrorModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -96,8 +97,8 @@ const Login = () => {
         </div>
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
-          <label className="login-label">
-            Correo electrónico
+          <div className="login-field-wrap">
+            <label className="login-label">Correo electrónico</label>
             <input
               type="email"
               name="email"
@@ -107,23 +108,34 @@ const Login = () => {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="tu@correo.com"
             />
-          </label>
-          <label className="login-label">
-            Contraseña
-            <input
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              className="login-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </label>
+          </div>
+
+          <div className="login-field-wrap">
+            <label className="login-label">Contraseña</label>
+            <div className="password-input-wrapper">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete="current-password"
+                className="login-input login-input-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              >
+                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              </button>
+            </div>
+          </div>
 
           {fieldError ? (
             <p className="login-error" role="alert">
-              {fieldError}
+              <AlertCircle size={16} /> {fieldError}
             </p>
           ) : null}
 
@@ -141,3 +153,4 @@ const Login = () => {
 };
 
 export default Login;
+

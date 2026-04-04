@@ -23,7 +23,7 @@ import {
   History,
   Heart
 } from 'lucide-react';
-import Skeleton from '../components/UI/Skeleton';
+import Skeleton, { ProductCardSkeleton, ProductScrollSkeleton } from '../components/UI/Skeleton';
 import './Home.css';
 
 const iconMap = {
@@ -67,9 +67,26 @@ const Home = () => {
   if (productsLoading) {
     return (
       <div className="home-page-wrapper">
-        <div className="container">
-          <Skeleton height="400px" borderRadius="var(--radius-lg)" style={{ marginBottom: '2rem', marginTop: '1rem' }} />
-          <Skeleton height="300px" />
+        <section className="home-banner-section" style={{ minHeight: '400px' }}>
+          <div className="container">
+             <Skeleton height="350px" borderRadius="var(--radius-lg)" style={{ marginTop: '1rem' }} />
+          </div>
+        </section>
+        
+        <div className="container" style={{ marginTop: '2rem' }}>
+          <div className="section-header">
+            <Skeleton width="250px" height="2rem" />
+            <Skeleton width="100px" height="1rem" />
+          </div>
+          <ProductScrollSkeleton />
+
+          <div className="section-header" style={{ marginTop: '3rem' }}>
+            <Skeleton width="200px" height="2rem" />
+            <Skeleton width="120px" height="1rem" />
+          </div>
+          <div className="home-products-grid" style={{ marginTop: '1.5rem' }}>
+            {[1, 2, 4, 5, 6, 7, 8].map(i => <ProductCardSkeleton key={i} />)}
+          </div>
         </div>
       </div>
     );

@@ -32,6 +32,7 @@ import {
   PackageOpen,
 } from 'lucide-react';
 import './EntrepreneurDashboard.css';
+import { DashboardSkeleton } from '../components/UI/Skeleton';
 
 // =============================================
 // SUB-COMPONENTS: Modals
@@ -416,7 +417,7 @@ const EntrepreneurDashboard = () => {
   }
 
   if (loading) {
-    return <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>Cargando tu panel de emprendedor...</div>;
+    return <DashboardSkeleton />;
   }
 
   // ---- RENDER ----

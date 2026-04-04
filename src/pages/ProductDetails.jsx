@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import './ProductDetails.css';
 import './Pqrs.css';
+import { ProductDetailsSkeleton } from '../components/UI/Skeleton';
 
 // =============================================
 // STAR COMPONENTS
@@ -210,11 +211,7 @@ const ProductDetails = () => {
   }, [product]);
 
   if (productsLoading) {
-    return (
-      <div className="container pd-not-found" style={{ padding: '3rem', textAlign: 'center' }}>
-        Cargando producto…
-      </div>
-    );
+    return <ProductDetailsSkeleton />;
   }
 
   if (!product) {

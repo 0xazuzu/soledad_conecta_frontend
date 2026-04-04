@@ -55,73 +55,109 @@
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.25rem;
+}
+
+.login-field-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .login-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
   font-size: 0.88rem;
   font-weight: 700;
   color: var(--text-primary);
+  letter-spacing: 0.02em;
+}
+
+.password-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .login-input {
-  padding: 0.65rem 0.9rem;
-  border-radius: var(--radius-sm);
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-color);
   color: var(--text-primary);
   font-size: 1rem;
-  font-family: var(--font-family);
+  transition: all 0.2s ease;
+}
+
+.login-input-password {
+  padding-right: 3rem;
 }
 
 .login-input:focus {
   outline: none;
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px var(--accent-yellow-soft);
+  box-shadow: 0 0 0 4px var(--accent-yellow-soft);
 }
 
 [data-theme='dark'] .login-input:focus {
   border-color: var(--accent-yellow);
 }
 
-.login-error {
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #c62828;
+.password-toggle-btn {
+  position: absolute;
+  right: 0.5rem;
+  height: 36px;
+  width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-[data-theme='dark'] .login-error {
-  color: #ff8a80;
+.password-toggle-btn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.login-error {
+  margin: -0.5rem 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .login-submit {
   width: 100%;
-  margin-top: 0.25rem;
+  padding: 0.85rem;
+  font-weight: 700;
+  margin-top: 0.5rem;
+  font-size: 1rem;
 }
 
 .login-footer {
-  margin: 1.5rem 0 0;
+  margin: 2rem 0 0;
   text-align: center;
   font-size: 0.9rem;
 }
 
 .login-footer a {
-  color: var(--accent-color);
-  font-weight: 700;
+  color: var(--text-secondary);
+  font-weight: 500;
   text-decoration: none;
+  transition: color 0.2s ease;
 }
 
 .login-footer a:hover {
-  text-decoration: underline;
+  color: var(--accent-color);
 }
 
-[data-theme='dark'] .login-footer a {
-  color: var(--accent-yellow);
-}
 
 /* Modal de error de inicio de sesión */
 .login-modal-backdrop {

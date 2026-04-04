@@ -21,6 +21,7 @@ import {
   PackageOpen,
 } from 'lucide-react';
 import './BusinessProfile.css';
+import { BusinessProfileSkeleton } from '../components/UI/Skeleton';
 
 const sectorLabels = {
   fashion: 'Moda',
@@ -77,11 +78,7 @@ const BusinessProfile = () => {
 
   // Loading
   if (loading) {
-    return (
-      <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>
-        Cargando perfil del negocio...
-      </div>
-    );
+    return <BusinessProfileSkeleton />;
   }
 
   // Not found
