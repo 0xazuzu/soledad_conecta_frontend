@@ -54,7 +54,9 @@ const Navbar = () => {
 
   const isGuest = !currentUser;
   const showGuestDropdown = isGuest && showDevDemo;
-
+  const isAdminRole = (role) => ['administrador'].includes(role);
+  const isMerchantRole = (role) => ['comerciante'].includes(role);
+  
   // Render Mobile Menu Portal
   const renderMobileMenu = () => {
     return createPortal(
@@ -155,13 +157,13 @@ const Navbar = () => {
             ) : (
               <>
                 <div className="nav-mobile-section-title">{currentUser.name}</div>
-                {currentUser.role === 'Admin' && (
+                {isAdminRole(currentUser.role) && (
                   <Link to="/admin" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                     <LayoutDashboard size={20} /> Panel Admin
                   </Link>
                 )}
-                {currentUser.role === 'Entrepreneur' && (
-                  <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                {isMerchantRole(currentUser.role) && (
+                  <Link to="/comerciante" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                     <Store size={20} /> Mi negocio
                   </Link>
                 )}
@@ -270,7 +272,7 @@ const Navbar = () => {
             )}
             {(currentUser || showGuestDropdown) && (
               <div className="dropdown-menu">
-                {currentUser?.role === 'Admin' && (
+                {isAdminRole(currentUser?.role) && (
                   <>
                     <div className="dropdown-title">Administración</div>
                     {currentUser.email ? (
@@ -285,13 +287,13 @@ const Navbar = () => {
                     </Link>
                   </>
                 )}
-                {currentUser?.role === 'Entrepreneur' && (
+                {isMerchantRole(currentUser?.role) && (
                   <>
                     <div className="dropdown-title">Tu emprendimiento</div>
                     {currentUser.email ? (
                       <div className="dropdown-email">{currentUser.email}</div>
                     ) : null}
-                    <Link to="/entrepreneur" className="dropdown-nav-link">
+                    <Link to="/comerciante" className="dropdown-nav-link">
                       <Store size={16} aria-hidden />
                       Mi negocio
                     </Link>
@@ -321,7 +323,7 @@ const Navbar = () => {
                         }
                         onClick={() => {
                           loginAs(u.id);
-                          navigate(u.role === 'Admin' ? '/admin' : '/entrepreneur');
+                          navigate(isAdminRole(u.role) ? '/administracion' : '/comerciante');;
                         }}
                       >
                         {u.name} ({u.role})
