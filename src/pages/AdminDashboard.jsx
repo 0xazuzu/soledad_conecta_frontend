@@ -10,6 +10,7 @@ import {
   getBusinesses,
   getCategories,
   createUser,
+  normalizeUser,
   updateUser,
   deleteUser,
   toggleUserStatus,
@@ -89,7 +90,7 @@ const UserFormModal = ({ user, onSave, onClose }) => {
 
    const handleSubmit = async () => {
     if (!form.name.trim() || !form.email.trim() || (!isEditing && !form.password.trim())) {
-      alert("Por favor, completa los campos obligatorios.");
+        addToast('Por favor completa todos los campos obligatorios.', 'info');
       return;
     }
     
@@ -98,7 +99,7 @@ const UserFormModal = ({ user, onSave, onClose }) => {
       await onSave(form);
       onClose();
     } catch (error) {
-      alert(error.message);
+      addToast('Ocurrió un error. Intenta nuevamente.', 'error');
     } finally {
       setLoading(false);
     }
@@ -344,7 +345,8 @@ const ITEMS_PER_PAGE = 10;
         const result = await createUser(formData);
         addToast(result.message || 'Usuario creado exitosamente', 'success');
         
-        const newUser = result.user || result.data || { ...formData, id: result.id || Date.now() };
+        const newUserData = result.user || result.data || result;
+        const newUser = normalizeUser(newUserData) || { ...formData, id: result.id || Date.now() };
         setUsers(prev => [...prev, newUser]);
       }
       setShowUserModal(false);
@@ -791,6 +793,7 @@ const paginatedCategories = filteredCategories.slice(
             <th>ID</th>
             <th>Nombre</th>
             <th>Rol</th>
+            <th>Estado</th>
             <th>Teléfono</th>
             <th>Acciones</th>
           </tr>
@@ -801,7 +804,12 @@ const paginatedCategories = filteredCategories.slice(
               <td>#{user.id}</td>
               <td className="font-medium">{user.name}</td>
               <td>
-                <span className={`role-badge ${user.role.toLowerCase()}`}>{user.role}</span>
+              <span className={`role-badge ${(user.role || 'comerciante').toLowerCase()}`}>{user.role}</span>
+              </td>
+              <td>
+                <span className={`status-badge ${user.state === 1 ? 'active' : 'inactive'}`}>
+                  {user.state === 1 ? 'Activo' : 'Inactivo'}
+                </span>
               </td>
               <td>{user.phone || 'N/A'}</td>
               <td>
@@ -819,7 +827,7 @@ const paginatedCategories = filteredCategories.slice(
             </tr>
           ))}
           {paginatedUsers.length === 0 && (
-            <tr><td colSpan="5" style={{ textAlign: 'center', padding: '2rem' }}>
+            <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
               {userSearch ? `No se encontraron usuarios para "${userSearch}"` : 'No hay usuarios registrados.'}
             </td></tr>
           )}

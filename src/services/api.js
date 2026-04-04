@@ -64,7 +64,16 @@ export function normalizeSessionUser(json, token, fallbackEmail) {
   const role = mapApiRole(raw.role ?? raw.rol ?? raw.tipo ?? json?.role);
   return { id, name, email, role };
 }
-
+export function normalizeUser(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.id,
+    name: raw.name,
+    email: raw.email,
+    role: mapApiRole(raw.role),
+    state: raw.state === 1,
+  };
+}
 export const formatCOP = (value) =>
   new Intl.NumberFormat('es-CO', {
     style: 'currency',
@@ -414,7 +423,13 @@ export const searchBusinesses = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
-  return new Promise((resolve) => setTimeout(() => resolve(mockUsers.filter((u) => u.role !== 'Entrepreneur')), 500));
+  try {
+    const res = await fetch(`${API_BASE}/admin/user-list`, { headers: getAuthHeaders() });
+    const json = await res.json();
+    return unwrapResults(json).map(normalizeUser).filter(Boolean);
+  } catch (error) {
+    return [];
+  }
 };
 
 export const updateUser = async (userId, data) => {
