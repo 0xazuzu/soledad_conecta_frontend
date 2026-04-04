@@ -37,7 +37,7 @@ function decodeJwtPayload(token) {
 function mapApiRole(role) {
   if (role == null) return 'comerciante';
   const s = String(role).toLowerCase();
-  if (s.includes('administrador')) return 'administrador';
+  if (s.includes('administrador') || s.includes('admin')) return 'administrador';
   return 'comerciante';
 }
 
@@ -66,12 +66,16 @@ export function normalizeSessionUser(json, token, fallbackEmail) {
 }
 export function normalizeUser(raw) {
   if (!raw) return null;
+  const numericState = raw.state !== undefined ? Number(raw.state) : 1;
   return {
-    id: raw.id,
-    name: raw.name,
-    email: raw.email,
-    role: mapApiRole(raw.role),
-    state: raw.state === 1,
+    id: raw.id ?? raw.user_id ?? raw.userId,
+    name: raw.name ?? raw.nombre ?? raw.full_name ?? '',
+    email: raw.email ?? '',
+    phone: raw.phone ?? raw.telefono ?? '',
+    role: mapApiRole(raw.role ?? raw.rol ?? raw.tipo),
+    state: numericState,
+    isActive: numericState === 1,
+    createdAt: raw.created_at ?? raw.createdAt ?? null,
   };
 }
 export const formatCOP = (value) =>
@@ -86,8 +90,17 @@ export const formatCOP = (value) =>
 function unwrapResults(json) {
   if (!json) return [];
   if (Array.isArray(json)) return json;
+  if (Array.isArray(json.result)) return json.result;  // Backend devuelve 'result' (singular)
   if (Array.isArray(json.results)) return json.results;
   if (Array.isArray(json.data)) return json.data;
+  if (Array.isArray(json.users)) return json.users;
+  if (Array.isArray(json.usuarios)) return json.usuarios;
+  if (Array.isArray(json.items)) return json.items;
+  if (Array.isArray(json.payload)) return json.payload;
+  if (Array.isArray(json.results?.users)) return json.results.users;
+  if (Array.isArray(json.results?.usuarios)) return json.results.usuarios;
+  if (Array.isArray(json.data?.users)) return json.data.users;
+  if (Array.isArray(json.data?.usuarios)) return json.data.usuarios;
   return [];
 }
 
@@ -423,13 +436,45 @@ export const searchBusinesses = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
+  const res = await fetch(`${API_BASE}/admin/user-list`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('No autorizado. Inicia sesión nuevamente.');
+    }
+    throw new Error('No se pudo cargar la lista de usuarios.');
+  }
+
+  const text = await res.text();
+  let json = null;
   try {
-    const res = await fetch(`${API_BASE}/admin/user-list`, { headers: getAuthHeaders() });
-    const json = await res.json();
-    return unwrapResults(json).map(normalizeUser).filter(Boolean);
-  } catch (error) {
+    json = text ? JSON.parse(text) : null;
+  } catch {
     return [];
   }
+
+  if (!json) return [];
+
+  const rows = unwrapResults(json);
+  if (rows.length) {
+    return rows.map(normalizeUser).filter(Boolean);
+  }
+
+  // Algunos backends devuelven un único usuario como objeto en vez de arreglo.
+  const singleUser =
+    (json?.id != null && json) ||
+    (json?.data?.id != null && json.data) ||
+    (json?.results?.id != null && json.results) ||
+    (json?.user?.id != null && json.user);
+
+  if (singleUser) {
+    const normalized = normalizeUser(singleUser);
+    return normalized ? [normalized] : [];
+  }
+
+  return [];
 };
 
 export const updateUser = async (userId, data) => {
