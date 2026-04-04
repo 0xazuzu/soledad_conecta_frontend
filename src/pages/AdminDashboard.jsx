@@ -248,8 +248,18 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('products');
-  const [searchTerm, setSearchTerm] = useState('');
+const [searchTerm, setSearchTerm] = useState('');
 
+// Paginación y búsqueda de productos
+const [productSearch, setProductSearch] = useState('');
+const [currentPage, setCurrentPage] = useState(1);
+const [businessSearch, setBusinessSearch] = useState('');
+const [businessPage, setBusinessPage] = useState(1);
+const [userSearch, setUserSearch] = useState('');
+const [userPage, setUserPage] = useState(1);
+const [categorySearch, setCategorySearch] = useState('');
+const [categoryPage, setCategoryPage] = useState(1);
+const ITEMS_PER_PAGE = 10;
   // Data states
   const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
@@ -368,10 +378,66 @@ const AdminDashboard = () => {
   };
 
   // ---- FILTERS ----
-  const filteredProducts = products.filter(p => p.title.toLowerCase().includes(searchTerm.toLowerCase()));
-  const filteredUsers = users.filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()));
-  const filteredBusinesses = businesses.filter(b => b.name.toLowerCase().includes(searchTerm.toLowerCase()));
-  const filteredCategories = categories.filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredProducts = products.filter(p => {
+  const query = productSearch.toLowerCase();
+  if (!query) return true;
+  const matchTitle = p.title?.toLowerCase().includes(query);
+  const matchCategory = p.category?.toLowerCase().includes(query);
+  // Buscar por nombre de negocio/emprendedor
+  const business = businesses.find(b => b.id === p.businessId || b.id === p.business_id);
+  const matchBusiness = business?.name?.toLowerCase().includes(query);
+  const seller = users.find(u => u.id === p.sellerId);
+  const matchSeller = seller?.name?.toLowerCase().includes(query);
+  return matchTitle || matchCategory || matchBusiness || matchSeller;
+});
+
+// Paginación
+const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
+const paginatedProducts = filteredProducts.slice(
+  (currentPage - 1) * ITEMS_PER_PAGE,
+  currentPage * ITEMS_PER_PAGE
+);
+  const filteredUsers = users.filter(u => {
+  const query = userSearch.toLowerCase();
+  if (!query) return true;
+  const matchName = u.name?.toLowerCase().includes(query);
+  const matchRole = u.role?.toLowerCase().includes(query);
+  const matchPhone = u.phone?.toLowerCase().includes(query);
+  const matchEmail = u.email?.toLowerCase().includes(query);
+  return matchName || matchRole || matchPhone || matchEmail;
+});
+
+const totalUserPages = Math.ceil(filteredUsers.length / ITEMS_PER_PAGE);
+const paginatedUsers = filteredUsers.slice(
+  (userPage - 1) * ITEMS_PER_PAGE,
+  userPage * ITEMS_PER_PAGE
+);
+  const filteredBusinesses = businesses.filter(b => {
+  const query = businessSearch.toLowerCase();
+  if (!query) return true;
+  const matchName = b.name?.toLowerCase().includes(query);
+  const matchPhone = b.phone?.toLowerCase().includes(query);
+  return matchName || matchPhone;
+});
+
+const totalBusinessPages = Math.ceil(filteredBusinesses.length / ITEMS_PER_PAGE);
+const paginatedBusinesses = filteredBusinesses.slice(
+  (businessPage - 1) * ITEMS_PER_PAGE,
+  businessPage * ITEMS_PER_PAGE
+);
+  const filteredCategories = categories.filter(c => {
+  const query = categorySearch.toLowerCase();
+  if (!query) return true;
+  const matchName = c.name?.toLowerCase().includes(query);
+  const matchId = c.id?.toString().toLowerCase().includes(query);
+  return matchName || matchId;
+});
+
+const totalCategoryPages = Math.ceil(filteredCategories.length / ITEMS_PER_PAGE);
+const paginatedCategories = filteredCategories.slice(
+  (categoryPage - 1) * ITEMS_PER_PAGE,
+  categoryPage * ITEMS_PER_PAGE
+);
 
   if (loading) return <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>Cargando Panel de Administración...</div>;
 
@@ -383,19 +449,9 @@ const AdminDashboard = () => {
           <p className="admin-subtitle">Gestión global de la plataforma</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <Link to="/admin/metrics" className="admin-metrics-link">
-            <BarChart3 size={18} /> Ver Métricas
-          </Link>
-          <div className="admin-search-wrapper">
-            <SearchBar
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onSubmit={handleSearch}
-              placeholder="Buscar productos, usuarios o negocios..."
-            />
-          </div>
-        </div>
+       <Link to="/admin/metrics" className="admin-metrics-link">
+  <BarChart3 size={18} /> Ver Métricas
+</Link>
       </header>
 
       {/* Tabs */}
@@ -423,211 +479,493 @@ const AdminDashboard = () => {
 
         {/* ======= PRODUCTS TAB ======= */}
         {activeTab === 'products' && (
-          <div className="tab-pane fade-in">
-            <div className="pane-header">
-              <h2>Artículos y Publicaciones</h2>
-              <p>Maneja la visibilidad y estado de los productos en toda la página.</p>
-            </div>
-            <div className="table-responsive">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Producto</th>
-                    <th>Categoría</th>
-                    <th>Precio</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProducts.map(product => (
-                    <tr key={product.id}>
-                      <td>#{product.id}</td>
-                      <td className="font-medium">{product.title}</td>
-                      <td className="capitalize">{product.category}</td>
-                      <td>${product.price.toFixed(2)}</td>
-                      <td>
-                        <span className={`status-badge ${product.isActive ? 'active' : 'inactive'}`}>
-                          {product.isActive ? 'Activo' : 'Pausado'}
-                        </span>
-                      </td>
-                      <td>
-                        <Button
-                          variant={product.isActive ? "secondary" : "primary"}
-                          size="sm"
-                          onClick={() => toggleProductStatus(product.id, product.isActive)}
-                        >
-                          {product.isActive ? <><Power size={14} /> Desactivar</> : <><Activity size={14} /> Activar</>}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredProducts.length === 0 && (
-                    <tr><td colSpan="6" style={{ textAlign: 'center' }}>No se encontraron artículos.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+  <div className="tab-pane fade-in">
+    <div className="pane-header">
+      <h2>Artículos y Publicaciones</h2>
+      <p>Maneja la visibilidad y estado de los productos en toda la página.</p>
+    </div>
+
+    {/* Barra de búsqueda dedicada + info */}
+    <div className="admin-products-toolbar">
+      <div className="admin-products-search">
+        <SearchBar
+          value={productSearch}
+          onChange={(e) => { setProductSearch(e.target.value); setCurrentPage(1); }}
+          onSubmit={(e) => e.preventDefault()}
+          placeholder="Buscar por producto o emprendimiento..."
+        />
+      </div>
+      <span className="admin-products-info">
+        {filteredProducts.length} artículo{filteredProducts.length !== 1 ? 's' : ''} encontrado{filteredProducts.length !== 1 ? 's' : ''}
+        {productSearch && ` para "${productSearch}"`}
+      </span>
+    </div>
+
+    <div className="table-responsive">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Precio</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paginatedProducts.map(product => (
+            <tr key={product.id}>
+              <td>#{product.id}</td>
+              <td className="font-medium">{product.title}</td>
+              <td className="capitalize">{product.category}</td>
+              <td>${typeof product.price === 'number' ? product.price.toFixed(2) : product.price}</td>
+              <td>
+                <span className={`status-badge ${product.isActive ? 'active' : 'inactive'}`}>
+                  {product.isActive ? 'Activo' : 'Pausado'}
+                </span>
+              </td>
+              <td>
+                <Button
+                  variant={product.isActive ? "secondary" : "primary"}
+                  size="sm"
+                  onClick={() => toggleProductStatus(product.id, product.isActive)}
+                >
+                  {product.isActive ? <><Power size={14} /> Desactivar</> : <><Activity size={14} /> Activar</>}
+                </Button>
+              </td>
+            </tr>
+          ))}
+          {paginatedProducts.length === 0 && (
+            <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+              {productSearch ? `No se encontraron artículos para "${productSearch}"` : 'No hay artículos registrados.'}
+            </td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* Paginación */}
+    {totalPages > 1 && (
+      <div className="admin-pagination">
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={currentPage === 1}
+          onClick={() => setCurrentPage(p => p - 1)}
+        >
+          ← Anterior
+        </button>
+
+        {Array.from({ length: totalPages }, (_, i) => i + 1)
+          .filter(page => {
+            if (totalPages <= 7) return true;
+            if (page === 1 || page === totalPages) return true;
+            if (Math.abs(page - currentPage) <= 1) return true;
+            return false;
+          })
+          .reduce((acc, page, idx, arr) => {
+            if (idx > 0 && page - arr[idx - 1] > 1) {
+              acc.push('...');
+            }
+            acc.push(page);
+            return acc;
+          }, [])
+          .map((item, idx) =>
+            item === '...' ? (
+              <span key={`dots-${idx}`} className="admin-pagination-info">...</span>
+            ) : (
+              <button
+                key={item}
+                className={`admin-page-btn ${currentPage === item ? 'active' : ''}`}
+                onClick={() => setCurrentPage(item)}
+              >
+                {item}
+              </button>
+            )
+          )}
+
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={currentPage === totalPages}
+          onClick={() => setCurrentPage(p => p + 1)}
+        >
+          Siguiente →
+        </button>
+
+        <span className="admin-pagination-info">
+          Página {currentPage} de {totalPages}
+        </span>
+      </div>
+    )}
+  </div>
+)}
 
         {/* ======= BUSINESSES TAB ======= */}
         {activeTab === 'businesses' && (
-          <div className="tab-pane fade-in">
-            <div className="pane-header">
-              <h2>Manejo de Negocios (Emprendedores)</h2>
-              <p>Administra las cuentas de los negocios registrados.</p>
-              <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
-                onClick={() => setShowBusinessModal(true)}>
-                <Plus size={16} /> Agregar Negocio
-              </Button>
-            </div>
-            <div className="table-responsive">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre del Negocio</th>
-                    <th>Teléfono</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBusinesses.map(business => (
-                    <tr key={business.id}>
-                      <td>#{business.id}</td>
-                      <td className="font-medium">{business.name}</td>
-                      <td>{business.phone || 'N/A'}</td>
-                      <td>
-                        <span className={`status-badge ${business.isActive ? 'active' : 'inactive'}`}>
-                          {business.isActive ? 'Activo' : 'Suspendido'}
-                        </span>
-                      </td>
-                      <td>
-                        <Button
-                          variant={business.isActive ? "secondary" : "primary"}
-                          size="sm"
-                          onClick={() => handleToggleBusinessStatus(business.id, business.isActive)}
-                        >
-                          {business.isActive ? <><Power size={14} /> Suspender</> : <><Activity size={14} /> Activar</>}
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredBusinesses.length === 0 && (
-                    <tr><td colSpan="5" style={{ textAlign: 'center' }}>No se encontraron negocios.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+  <div className="tab-pane fade-in">
+    <div className="pane-header">
+      <h2>Manejo de Negocios (Emprendedores)</h2>
+      <p>Administra las cuentas de los negocios registrados.</p>
+      <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
+        onClick={() => setShowBusinessModal(true)}>
+        <Plus size={16} /> Agregar Negocio
+      </Button>
+    </div>
+
+    {/* Barra de búsqueda + info */}
+    <div className="admin-products-toolbar">
+      <div className="admin-products-search">
+        <SearchBar
+          value={businessSearch}
+          onChange={(e) => { setBusinessSearch(e.target.value); setBusinessPage(1); }}
+          onSubmit={(e) => e.preventDefault()}
+          placeholder="Buscar por nombre de negocio..."
+        />
+      </div>
+      <span className="admin-products-info">
+        {filteredBusinesses.length} negocio{filteredBusinesses.length !== 1 ? 's' : ''} encontrado{filteredBusinesses.length !== 1 ? 's' : ''}
+        {businessSearch && ` para "${businessSearch}"`}
+      </span>
+    </div>
+
+    <div className="table-responsive">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre del Negocio</th>
+            <th>Teléfono</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paginatedBusinesses.map(business => (
+            <tr key={business.id}>
+              <td>#{business.id}</td>
+              <td className="font-medium">{business.name}</td>
+              <td>{business.phone || 'N/A'}</td>
+              <td>
+                <span className={`status-badge ${business.isActive ? 'active' : 'inactive'}`}>
+                  {business.isActive ? 'Activo' : 'Suspendido'}
+                </span>
+              </td>
+              <td>
+                <Button
+                  variant={business.isActive ? "secondary" : "primary"}
+                  size="sm"
+                  onClick={() => handleToggleBusinessStatus(business.id, business.isActive)}
+                >
+                  {business.isActive ? <><Power size={14} /> Suspender</> : <><Activity size={14} /> Activar</>}
+                </Button>
+              </td>
+            </tr>
+          ))}
+          {paginatedBusinesses.length === 0 && (
+            <tr><td colSpan="5" style={{ textAlign: 'center', padding: '2rem' }}>
+              {businessSearch ? `No se encontraron negocios para "${businessSearch}"` : 'No hay negocios registrados.'}
+            </td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* Paginación */}
+    {totalBusinessPages > 1 && (
+      <div className="admin-pagination">
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={businessPage === 1}
+          onClick={() => setBusinessPage(p => p - 1)}
+        >
+          ← Anterior
+        </button>
+
+        {Array.from({ length: totalBusinessPages }, (_, i) => i + 1)
+          .filter(page => {
+            if (totalBusinessPages <= 7) return true;
+            if (page === 1 || page === totalBusinessPages) return true;
+            if (Math.abs(page - businessPage) <= 1) return true;
+            return false;
+          })
+          .reduce((acc, page, idx, arr) => {
+            if (idx > 0 && page - arr[idx - 1] > 1) acc.push('...');
+            acc.push(page);
+            return acc;
+          }, [])
+          .map((item, idx) =>
+            item === '...' ? (
+              <span key={`dots-${idx}`} className="admin-pagination-info">...</span>
+            ) : (
+              <button
+                key={item}
+                className={`admin-page-btn ${businessPage === item ? 'active' : ''}`}
+                onClick={() => setBusinessPage(item)}
+              >
+                {item}
+              </button>
+            )
+          )}
+
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={businessPage === totalBusinessPages}
+          onClick={() => setBusinessPage(p => p + 1)}
+        >
+          Siguiente →
+        </button>
+
+        <span className="admin-pagination-info">
+          Página {businessPage} de {totalBusinessPages}
+        </span>
+      </div>
+    )}
+  </div>
+)}
 
         {/* ======= USERS TAB ======= */}
         {activeTab === 'users' && (
-          <div className="tab-pane fade-in">
-            <div className="pane-header">
-              <h2>Manejo de Usuarios</h2>
-              <p>Administra los usuarios estándar y administradores. El registro de emprendedores es manual.</p>
-              <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
-                onClick={() => { setEditingUser(null); setShowUserModal(true); }}>
-                <UserPlus size={16} /> Crear Usuario
-              </Button>
-            </div>
-            <div className="table-responsive">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Nombre</th>
-                    <th>Rol</th>
-                    <th>Teléfono</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.map(user => (
-                    <tr key={user.id}>
-                      <td>#{user.id}</td>
-                      <td className="font-medium">{user.name}</td>
-                      <td>
-                        <span className={`role-badge ${user.role.toLowerCase()}`}>{user.role}</span>
-                      </td>
-                      <td>{user.phone || 'N/A'}</td>
-                      <td>
-                        <div className="admin-action-group">
-                          <Button variant="secondary" size="sm" onClick={() => handleEditUser(user)}>
-                            <Pencil size={14} /> Editar
-                          </Button>
-                          <Button variant="secondary" size="sm"
-                            onClick={() => setConfirmDelete({ type: 'user', item: user })}
-                            style={{ color: '#dc2626' }}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredUsers.length === 0 && (
-                    <tr><td colSpan="5" style={{ textAlign: 'center' }}>No se encontraron usuarios.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+  <div className="tab-pane fade-in">
+    <div className="pane-header">
+      <h2>Manejo de Usuarios</h2>
+      <p>Administra los usuarios estándar y administradores. El registro de emprendedores es manual.</p>
+      <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
+        onClick={() => { setEditingUser(null); setShowUserModal(true); }}>
+        <UserPlus size={16} /> Crear Usuario
+      </Button>
+    </div>
+
+    {/* Barra de búsqueda + info */}
+    <div className="admin-products-toolbar">
+      <div className="admin-products-search">
+        <SearchBar
+          value={userSearch}
+          onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
+          onSubmit={(e) => e.preventDefault()}
+          placeholder="Buscar por nombre, rol o correo..."
+        />
+      </div>
+      <span className="admin-products-info">
+        {filteredUsers.length} usuario{filteredUsers.length !== 1 ? 's' : ''} encontrado{filteredUsers.length !== 1 ? 's' : ''}
+        {userSearch && ` para "${userSearch}"`}
+      </span>
+    </div>
+
+    <div className="table-responsive">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Rol</th>
+            <th>Teléfono</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paginatedUsers.map(user => (
+            <tr key={user.id}>
+              <td>#{user.id}</td>
+              <td className="font-medium">{user.name}</td>
+              <td>
+                <span className={`role-badge ${user.role.toLowerCase()}`}>{user.role}</span>
+              </td>
+              <td>{user.phone || 'N/A'}</td>
+              <td>
+                <div className="admin-action-group">
+                  <Button variant="secondary" size="sm" onClick={() => handleEditUser(user)}>
+                    <Pencil size={14} /> Editar
+                  </Button>
+                  <Button variant="secondary" size="sm"
+                    onClick={() => setConfirmDelete({ type: 'user', item: user })}
+                    style={{ color: '#dc2626' }}>
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+          {paginatedUsers.length === 0 && (
+            <tr><td colSpan="5" style={{ textAlign: 'center', padding: '2rem' }}>
+              {userSearch ? `No se encontraron usuarios para "${userSearch}"` : 'No hay usuarios registrados.'}
+            </td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* Paginación */}
+    {totalUserPages > 1 && (
+      <div className="admin-pagination">
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={userPage === 1}
+          onClick={() => setUserPage(p => p - 1)}
+        >
+          ← Anterior
+        </button>
+
+        {Array.from({ length: totalUserPages }, (_, i) => i + 1)
+          .filter(page => {
+            if (totalUserPages <= 7) return true;
+            if (page === 1 || page === totalUserPages) return true;
+            if (Math.abs(page - userPage) <= 1) return true;
+            return false;
+          })
+          .reduce((acc, page, idx, arr) => {
+            if (idx > 0 && page - arr[idx - 1] > 1) acc.push('...');
+            acc.push(page);
+            return acc;
+          }, [])
+          .map((item, idx) =>
+            item === '...' ? (
+              <span key={`dots-${idx}`} className="admin-pagination-info">...</span>
+            ) : (
+              <button
+                key={item}
+                className={`admin-page-btn ${userPage === item ? 'active' : ''}`}
+                onClick={() => setUserPage(item)}
+              >
+                {item}
+              </button>
+            )
+          )}
+
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={userPage === totalUserPages}
+          onClick={() => setUserPage(p => p + 1)}
+        >
+          Siguiente →
+        </button>
+
+        <span className="admin-pagination-info">
+          Página {userPage} de {totalUserPages}
+        </span>
+      </div>
+    )}
+  </div>
+)}
 
         {/* ======= CATEGORIES TAB ======= */}
         {activeTab === 'categories' && (
-          <div className="tab-pane fade-in">
-            <div className="pane-header">
-              <h2>Manejo de Categorías</h2>
-              <p>Administra las categorías de productos de la plataforma.</p>
-              <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
-                onClick={() => { setEditingCategory(null); setShowCategoryModal(true); }}>
-                <FolderPlus size={16} /> Agregar Categoría
-              </Button>
-            </div>
-            <div className="table-responsive">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Icono</th>
-                    <th>Nombre de Categoría</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCategories.map(category => (
-                    <tr key={category.id}>
-                      <td className="font-medium">{category.id}</td>
-                      <td>{category.icon}</td>
-                      <td className="capitalize">{category.name}</td>
-                      <td>
-                        <div className="admin-action-group">
-                          <Button variant="secondary" size="sm" onClick={() => handleEditCategory(category)}>
-                            <Pencil size={14} /> Editar
-                          </Button>
-                          <Button variant="secondary" size="sm"
-                            onClick={() => setConfirmDelete({ type: 'category', item: category })}
-                            style={{ color: '#dc2626' }}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredCategories.length === 0 && (
-                    <tr><td colSpan="4" style={{ textAlign: 'center' }}>No se encontraron categorías.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+  <div className="tab-pane fade-in">
+    <div className="pane-header">
+      <h2>Manejo de Categorías</h2>
+      <p>Administra las categorías de productos de la plataforma.</p>
+      <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
+        onClick={() => { setEditingCategory(null); setShowCategoryModal(true); }}>
+        <FolderPlus size={16} /> Agregar Categoría
+      </Button>
+    </div>
+
+    {/* Barra de búsqueda + info */}
+    <div className="admin-products-toolbar">
+      <div className="admin-products-search">
+        <SearchBar
+          value={categorySearch}
+          onChange={(e) => { setCategorySearch(e.target.value); setCategoryPage(1); }}
+          onSubmit={(e) => e.preventDefault()}
+          placeholder="Buscar por nombre o ID de categoría..."
+        />
+      </div>
+      <span className="admin-products-info">
+        {filteredCategories.length} categoría{filteredCategories.length !== 1 ? 's' : ''} encontrada{filteredCategories.length !== 1 ? 's' : ''}
+        {categorySearch && ` para "${categorySearch}"`}
+      </span>
+    </div>
+
+    <div className="table-responsive">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Icono</th>
+            <th>Nombre de Categoría</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paginatedCategories.map(category => (
+            <tr key={category.id}>
+              <td className="font-medium">{category.id}</td>
+              <td>{category.icon}</td>
+              <td className="capitalize">{category.name}</td>
+              <td>
+                <div className="admin-action-group">
+                  <Button variant="secondary" size="sm" onClick={() => handleEditCategory(category)}>
+                    <Pencil size={14} /> Editar
+                  </Button>
+                  <Button variant="secondary" size="sm"
+                    onClick={() => setConfirmDelete({ type: 'category', item: category })}
+                    style={{ color: '#dc2626' }}>
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+          {paginatedCategories.length === 0 && (
+            <tr><td colSpan="4" style={{ textAlign: 'center', padding: '2rem' }}>
+              {categorySearch ? `No se encontraron categorías para "${categorySearch}"` : 'No hay categorías registradas.'}
+            </td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+
+    {/* Paginación */}
+    {totalCategoryPages > 1 && (
+      <div className="admin-pagination">
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={categoryPage === 1}
+          onClick={() => setCategoryPage(p => p - 1)}
+        >
+          ← Anterior
+        </button>
+
+        {Array.from({ length: totalCategoryPages }, (_, i) => i + 1)
+          .filter(page => {
+            if (totalCategoryPages <= 7) return true;
+            if (page === 1 || page === totalCategoryPages) return true;
+            if (Math.abs(page - categoryPage) <= 1) return true;
+            return false;
+          })
+          .reduce((acc, page, idx, arr) => {
+            if (idx > 0 && page - arr[idx - 1] > 1) acc.push('...');
+            acc.push(page);
+            return acc;
+          }, [])
+          .map((item, idx) =>
+            item === '...' ? (
+              <span key={`dots-${idx}`} className="admin-pagination-info">...</span>
+            ) : (
+              <button
+                key={item}
+                className={`admin-page-btn ${categoryPage === item ? 'active' : ''}`}
+                onClick={() => setCategoryPage(item)}
+              >
+                {item}
+              </button>
+            )
+          )}
+
+        <button
+          className="admin-page-btn nav-btn"
+          disabled={categoryPage === totalCategoryPages}
+          onClick={() => setCategoryPage(p => p + 1)}
+        >
+          Siguiente →
+        </button>
+
+        <span className="admin-pagination-info">
+          Página {categoryPage} de {totalCategoryPages}
+        </span>
+      </div>
+    )}
+  </div>
+)}
       </div>
 
       {/* ======= MODALS ======= */}

@@ -376,3 +376,96 @@
     grid-template-columns: 1fr;
   }
 }
+/* =============================================
+   PRODUCTS TAB - SEARCH & PAGINATION
+   ============================================= */
+
+.admin-products-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.admin-products-search {
+  flex: 1;
+  max-width: 400px;
+}
+
+.admin-products-info {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Pagination */
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.admin-page-btn {
+  min-width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0 0.5rem;
+}
+
+.admin-page-btn:hover:not(:disabled) {
+  background: var(--bg-color);
+  border-color: var(--accent-yellow);
+}
+
+.admin-page-btn.active {
+  background: var(--accent-yellow);
+  color: #1d294a;
+  border-color: var(--accent-yellow);
+  font-weight: 800;
+}
+
+.admin-page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.admin-page-btn.nav-btn {
+  font-weight: 700;
+  gap: 0.25rem;
+  padding: 0 0.75rem;
+}
+
+.admin-pagination-info {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 0 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .admin-products-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-products-search {
+    max-width: 100%;
+  }
+}
