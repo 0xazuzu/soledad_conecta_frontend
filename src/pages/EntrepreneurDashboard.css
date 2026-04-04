@@ -563,6 +563,106 @@
   border: 1px solid var(--border-color);
 }
 
+.entre-file-upload-zone {
+  border: 2px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 2rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: var(--bg-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.entre-file-upload-zone:hover, .entre-file-upload-zone.dragover {
+  border-color: var(--accent-color);
+  background: rgba(0, 102, 204, 0.05);
+}
+
+.entre-upload-content svg {
+  color: var(--text-secondary);
+  margin-bottom: 0.75rem;
+  transition: transform 0.2s ease;
+}
+
+.entre-file-upload-zone:hover .entre-upload-content svg {
+  transform: translateY(-5px);
+  color: var(--accent-color);
+}
+
+.entre-upload-content p {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+}
+
+.entre-upload-content span {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.entre-images-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.entre-img-preview-item {
+  position: relative;
+  aspect-ratio: 1/1;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.entre-img-preview-item.is-primary {
+  border: 2px solid var(--accent-color);
+}
+
+.entre-img-preview-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.entre-img-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: var(--accent-color);
+  color: white;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.entre-img-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  border: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+  padding: 0;
+}
+
+.entre-img-remove:hover {
+  background: #dc2626;
+}
+
 /* --- Empty State --- */
 .entre-empty-state {
   text-align: center;

@@ -337,19 +337,42 @@ export const getProductsBySeller = async (sellerId) => {
 };
 
 export const createProduct = async (productData) => {
+  // En una app real usaríamos FormData:
+  /*
+  const formData = new FormData();
+  formData.append('title', productData.title);
+  formData.append('description', productData.description);
+  formData.append('price', productData.price);
+  formData.append('stock', productData.stock);
+  formData.append('category', productData.category);
+  formData.append('sellerId', productData.sellerId);
+  productData.images.forEach((img, index) => {
+    if (img.file) formData.append('images', img.file);
+  });
+  const res = await fetch(`${API_BASE}/articles`, { 
+    method: 'POST', 
+    headers: getAuthHeaders(),
+    body: formData 
+  });
+  return res.json();
+  */
+
+  // Simulación para el dashboard:
   return new Promise((resolve) => {
     const newProduct = {
       ...productData,
       id: Date.now(),
       title: productData.title || productData.name,
       stock: parseInt(productData.stock, 10) || 0,
+      imageUrl: productData.imageUrl || (productData.images?.[0]?.preview),
     };
-    setTimeout(() => resolve(newProduct), 300);
+    setTimeout(() => resolve(newProduct), 500);
   });
 };
 
 export const updateProduct = async (productId, productData) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  // Simulación:
+  return new Promise((resolve) => setTimeout(() => resolve({ success: true, ...productData }), 500));
 };
 
 export const deleteProduct = async (productId) => {

@@ -86,12 +86,39 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
           price: String(product.price),
           stock: String(product.stock),
           category: product.category,
-          imageUrl: product.imageUrl || '',
+          images: product.images || (product.imageUrl ? [{ preview: product.imageUrl, isExisting: true }] : []),
         }
-      : { title: '', description: '', price: '', stock: '', category: '', imageUrl: '' }
+      : { title: '', description: '', price: '', stock: '', category: '', images: [] }
   );
 
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    const newImages = files.map(file => ({
+      file,
+      preview: URL.createObjectURL(file),
+      isNew: true
+    }));
+
+    setForm(prev => ({
+      ...prev,
+      images: [...prev.images, ...newImages].slice(0, 5) // Limit to 5
+    }));
+  };
+
+  const removeImage = (index) => {
+    setForm(prev => {
+      const newImages = [...prev.images];
+      const removed = newImages.splice(index, 1)[0];
+      if (removed.preview && removed.isNew) {
+        URL.revokeObjectURL(removed.preview);
+      }
+      return { ...prev, images: newImages };
+    });
+  };
 
   const handleSubmit = () => {
     if (!form.title.trim() || !form.price || !form.category) return;
@@ -152,16 +179,54 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
       </div>
 
       <div className="entre-form-group">
-        <label className="entre-form-label">URL de la imagen</label>
-        <input className="entre-form-input" type="url" placeholder="https://ejemplo.com/imagen.jpg"
-          value={form.imageUrl} onChange={(e) => handleChange('imageUrl', e.target.value)} />
-        <p className="entre-form-hint">Pega la URL de una imagen de tu producto. En producción se usará subida de archivos.</p>
-        {form.imageUrl && (
-          <div className="entre-img-preview-wrapper">
-            <img src={form.imageUrl} alt="Preview" className="entre-img-preview"
-              onError={(e) => (e.target.style.display = 'none')} />
+        <label className="entre-form-label">Imágenes del producto *</label>
+        <div 
+          className="entre-file-upload-zone"
+          onClick={() => document.getElementById('product-images-input').click()}
+          onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('dragover'); }}
+          onDragLeave={(e) => { e.preventDefault(); e.currentTarget.classList.remove('dragover'); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              handleFileChange({ target: { files: e.dataTransfer.files } });
+            }
+          }}
+        >
+          <input 
+            id="product-images-input" 
+            type="file" 
+            multiple 
+            accept="image/*" 
+            onChange={handleFileChange} 
+            style={{ display: 'none' }} 
+          />
+          <div className="entre-upload-content">
+            <ImageIcon size={32} />
+            <p>Haz clic o arrastra imágenes aquí</p>
+            <span>Se recomienda 800x800px. La primera será la principal.</span>
+          </div>
+        </div>
+
+        {form.images && form.images.length > 0 && (
+          <div className="entre-images-preview-grid">
+            {form.images.map((img, index) => (
+              <div key={index} className={`entre-img-preview-item ${index === 0 ? 'is-primary' : ''}`}>
+                <img src={img.preview} alt={`Preview ${index}`} />
+                {index === 0 && <span className="entre-img-badge">Principal</span>}
+                <button 
+                  type="button" 
+                  className="entre-img-remove" 
+                  onClick={() => removeImage(index)}
+                  title="Eliminar imagen"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
           </div>
         )}
+        <p className="entre-form-hint">Sube una o varias fotos desde tu dispositivo. Máximo 5 fotos.</p>
       </div>
     </Modal>
   );
@@ -356,11 +421,18 @@ const EntrepreneurDashboard = () => {
 
   // ---- PRODUCT HANDLERS ----
   const handleSaveProduct = async (formData) => {
+    // Para la UI, usamos la primera imagen como imageUrl
+    const imageUrl = formData.images && formData.images.length > 0 
+      ? formData.images[0].preview 
+      : null;
+    
+    const productToSave = { ...formData, imageUrl };
+
     if (editingProduct) {
-      await updateProduct(editingProduct.id, formData);
-      setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...formData } : p));
+      await updateProduct(editingProduct.id, productToSave);
+      setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...productToSave } : p));
     } else {
-      const newProduct = await createProduct({ ...formData, sellerId: currentUser.id, isActive: true });
+      const newProduct = await createProduct({ ...productToSave, sellerId: currentUser.id, isActive: true });
       setProducts((prev) => [...prev, newProduct]);
     }
     setShowProductModal(false);
