@@ -54,6 +54,8 @@ const Navbar = () => {
 
   const isGuest = !currentUser;
   const showGuestDropdown = isGuest && showDevDemo;
+  const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
+  const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur'].includes(role);
 
   // Render Mobile Menu Portal
   const renderMobileMenu = () => {
@@ -155,12 +157,12 @@ const Navbar = () => {
             ) : (
               <>
                 <div className="nav-mobile-section-title">{currentUser.name}</div>
-                {currentUser.role === 'Admin' && (
+                {isAdminRole(currentUser.role) && (
                   <Link to="/admin" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                     <LayoutDashboard size={20} /> Panel Admin
                   </Link>
                 )}
-                {currentUser.role === 'Entrepreneur' && (
+                {isMerchantRole(currentUser.role) && (
                   <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                     <Store size={20} /> Mi negocio
                   </Link>
@@ -270,7 +272,7 @@ const Navbar = () => {
             )}
             {(currentUser || showGuestDropdown) && (
               <div className="dropdown-menu">
-                {currentUser?.role === 'Admin' && (
+                {isAdminRole(currentUser?.role) && (
                   <>
                     <div className="dropdown-title">Administración</div>
                     {currentUser.email ? (
@@ -285,7 +287,7 @@ const Navbar = () => {
                     </Link>
                   </>
                 )}
-                {currentUser?.role === 'Entrepreneur' && (
+                {isMerchantRole(currentUser?.role) && (
                   <>
                     <div className="dropdown-title">Tu emprendimiento</div>
                     {currentUser.email ? (
@@ -321,7 +323,7 @@ const Navbar = () => {
                         }
                         onClick={() => {
                           loginAs(u.id);
-                          navigate(u.role === 'Admin' ? '/admin' : '/entrepreneur');
+                          navigate(isAdminRole(u.role) ? '/admin' : '/entrepreneur');
                         }}
                       >
                         {u.name} ({u.role})

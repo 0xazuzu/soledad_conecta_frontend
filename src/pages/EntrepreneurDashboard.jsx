@@ -383,6 +383,7 @@ const sectorLabels = {
 
 const EntrepreneurDashboard = () => {
   const { currentUser } = useAppContext();
+  const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur'].includes(role);
 
   const [business, setBusiness] = useState(null);
   const [products, setProducts] = useState([]);
@@ -471,7 +472,7 @@ const EntrepreneurDashboard = () => {
   const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
 
   // ---- GUARDS ----
-  if (!currentUser || currentUser.role !== 'Entrepreneur') {
+  if (!currentUser || !isMerchantRole(currentUser.role)) {
     return (
       <div className="container entre-empty-state" style={{ paddingTop: '6rem' }}>
         <AlertCircle size={56} />
