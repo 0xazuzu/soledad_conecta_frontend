@@ -1,3 +1,4 @@
+import { useAppContext } from '../context/AppContext';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import SearchBar from '../components/UI/SearchBar';
@@ -72,31 +73,46 @@ const ConfirmModal = ({ message, itemName, onConfirm, onCancel }) => (
   </Modal>
 );
 
+
 // --- User Form Modal ---
 const UserFormModal = ({ user, onSave, onClose }) => {
   const isEditing = !!user;
   const [form, setForm] = useState({
     name: user?.name || '',
-    phone: user?.phone || '',
-    role: user?.role || 'Entrepreneur',
+    email: user?.email || '',
+    password: user?.password || '',
+    role: user?.role || 'comerciante',
   });
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
-  const handleSubmit = () => {
-    if (!form.name.trim()) return;
-    onSave(form);
+   const handleSubmit = async () => {
+    if (!form.name.trim() || !form.email.trim() || (!isEditing && !form.password.trim())) {
+      alert("Por favor, completa los campos obligatorios.");
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      await onSave(form);
+      onClose();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <Modal
-      title={isEditing ? 'Editar Usuario' : 'Crear Usuario Emprendedor'}
+      title={isEditing ? 'Editar Usuario' : 'Crear Usuario'}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="accent" onClick={handleSubmit}>
-            {isEditing ? 'Guardar Cambios' : 'Crear Usuario'}
+          <Button variant="accent" onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Procesando...' : (isEditing ? 'Guardar Cambios' : 'Crear Usuario')}
           </Button>
         </>
       }
@@ -107,16 +123,25 @@ const UserFormModal = ({ user, onSave, onClose }) => {
           value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
       </div>
       <div className="admin-form-group">
-        <label className="admin-form-label">Teléfono</label>
-        <input className="admin-form-input" type="tel" placeholder="+57 300 123 4567"
-          value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} />
+        <label className="admin-form-label">Correo Electronico</label>
+        <input className="admin-form-input" type="email" placeholder="ejemplo@correo.com"
+          value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
       </div>
+
+       {!isEditing && (
+        <div className="admin-form-group">
+          <label className="admin-form-label">Contraseña *</label>
+          <input className="admin-form-input" type="password" placeholder="Mínimo 8 caracteres"
+            value={form.password} onChange={(e) => handleChange('password', e.target.value)} />
+        </div>
+      )}
+
       <div className="admin-form-group">
         <label className="admin-form-label">Rol</label>
         <select className="admin-form-select" value={form.role}
           onChange={(e) => handleChange('role', e.target.value)}>
-          <option value="Entrepreneur">Emprendedor</option>
-          <option value="Admin">Administrador</option>
+          <option value="comerciante">Comerciante</option>
+          <option value="administrador">Administrador</option>
         </select>
         <p className="admin-form-hint">
           {isEditing
@@ -248,6 +273,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('products');
+  const { addToast } = useAppContext();
 const [searchTerm, setSearchTerm] = useState('');
 
 // Paginación y búsqueda de productos
@@ -307,20 +333,27 @@ const ITEMS_PER_PAGE = 10;
     setProducts(products.map(p => p.id === productId ? { ...p, isActive: !currentStatus } : p));
     await updateProductStatus(productId, !currentStatus);
   };
-
   // ---- USER ACTIONS ----
   const handleSaveUser = async (formData) => {
-    if (editingUser) {
-      await updateUser(editingUser.id, formData);
-      setUsers(prev => prev.map(u => u.id === editingUser.id ? { ...u, ...formData } : u));
-    } else {
-      const newUser = await createUser({ ...formData, isActive: true });
-      setUsers(prev => [...prev, newUser]);
+    try {
+      if (editingUser) {
+        await updateUser(editingUser.id, formData);
+        addToast('Usuario actualizado con éxito', 'success');
+        setUsers(prev => prev.map(u => u.id === editingUser.id ? { ...u, ...formData } : u));
+      } else {
+        const result = await createUser(formData);
+        addToast(result.message || 'Usuario creado exitosamente', 'success');
+        
+        const newUser = result.user || result.data || { ...formData, id: result.id || Date.now() };
+        setUsers(prev => [...prev, newUser]);
+      }
+      setShowUserModal(false);
+      setEditingUser(null);
+    } catch (error) {
+      addToast(error.message, 'error');
+      throw error;
     }
-    setShowUserModal(false);
-    setEditingUser(null);
   };
-
   const handleEditUser = (user) => {
     setEditingUser(user);
     setShowUserModal(true);

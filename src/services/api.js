@@ -507,11 +507,29 @@ export const getMetrics = async () => {
 // ----------------------------------------
 
 export const createUser = async (userData) => {
-  return new Promise((resolve) => {
-    const newUser = { ...userData, id: Date.now() };
-    mockUsers.push(newUser);
-    setTimeout(() => resolve(newUser), 300);
+  const url = `${API_BASE}/signup`;
+  
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 
+      'Content-Type': 'application/json',
+      ...getAuthHeaders()
+    },
+    body: JSON.stringify({
+      name: userData.name,
+      email: userData.email,
+      password: userData.password,
+      role: userData.role
+    }),
+    
+
   });
+  const json = await res.json();
+  if (!res.ok) {
+    
+    throw new Error(json.message || json.error);
+  }
+  return json;
 };
 
 export const toggleUserStatus = async (userId, isActive) => {
