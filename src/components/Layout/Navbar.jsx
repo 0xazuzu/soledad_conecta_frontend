@@ -54,8 +54,8 @@ const Navbar = () => {
 
   const isGuest = !currentUser;
   const showGuestDropdown = isGuest && showDevDemo;
-  const isAdminRole = (role) => ['administrador'].includes(role);
-  const isMerchantRole = (role) => ['comerciante'].includes(role);
+  const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
+  const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur', 'Comerciante'].includes(role);
   
   // Render Mobile Menu Portal
   const renderMobileMenu = () => {
@@ -163,7 +163,7 @@ const Navbar = () => {
                   </Link>
                 )}
                 {isMerchantRole(currentUser.role) && (
-                  <Link to="/comerciante" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                  <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                     <Store size={20} /> Mi negocio
                   </Link>
                 )}
@@ -293,7 +293,7 @@ const Navbar = () => {
                     {currentUser.email ? (
                       <div className="dropdown-email">{currentUser.email}</div>
                     ) : null}
-                    <Link to="/comerciante" className="dropdown-nav-link">
+                    <Link to="/entrepreneur" className="dropdown-nav-link">
                       <Store size={16} aria-hidden />
                       Mi negocio
                     </Link>
@@ -323,7 +323,7 @@ const Navbar = () => {
                         }
                         onClick={() => {
                           loginAs(u.id);
-                          navigate(isAdminRole(u.role) ? '/administracion' : '/comerciante');;
+                          navigate(isAdminRole(u.role) ? '/admin' : '/entrepreneur');
                         }}
                       >
                         {u.name} ({u.role})
