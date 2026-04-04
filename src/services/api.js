@@ -35,10 +35,10 @@ function decodeJwtPayload(token) {
 }
 
 function mapApiRole(role) {
-  if (role == null) return 'comerciante';
+  if (role == null) return 'Comerciante';
   const s = String(role).toLowerCase();
   if (s.includes('administrador') || s.includes('admin')) return 'administrador';
-  return 'comerciante';
+  return 'Comerciante';
 }
 
 /** Usuario de sesión alineado con el resto de la app (id, name, email, role). */

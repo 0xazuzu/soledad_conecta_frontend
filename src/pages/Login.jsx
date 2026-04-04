@@ -20,9 +20,8 @@ const Login = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login, addToast } = useAppContext();
-  const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
-  const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur'].includes(role);
-
+  const isAdminRole = (role) => ['administrador'].includes(role);
+  const isMerchantRole = (role) => ['comerciante'].includes(role);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,8 +53,9 @@ const Login = () => {
         navigate(next, { replace: true });
         return;
       }
-      if (isAdminRole(user.role)) navigate('/admin', { replace: true });
-      else if (isMerchantRole(user.role)) navigate('/entrepreneur', { replace: true });
+      if (user.role === 'Admin') navigate('/admin', { replace: true });
+      if (isAdminRole(user.role)) navigate('/administracion', { replace: true });
+      else if (isMerchantRole(user.role)) navigate('/comerciante', { replace: true });
       else navigate('/', { replace: true });
     } catch (err) {
       addToast(friendlyLoginFailureMessage(err), 'error', 5000);
