@@ -139,10 +139,10 @@ const Home = () => {
 
 
       <div className="container" style={{ marginTop: '2rem' }}>
-        {/* Horizontal Product Strip: Inspirado en lo último que viste */}
+        {/* Horizontal Product Strip: Podria Gustarte */}
         <section className="home-horizontal-section" aria-label="Productos recomendados">
           <div className="section-header">
-             <h2>Inspirado en lo último que viste</h2>
+             <h2>Podria Gustarte</h2>
              <Link to="/search" className="see-all">Ver historial</Link>
           </div>
           <div className="horizontal-scroll-container">

@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Store } from 'lucide-react';
 import { getBusinesses } from '../services/api';
 import './Search.css';
+
+const BUSINESSES_PER_PAGE = 12;
 
 const sectorLabels = {
   fashion: 'Moda',
@@ -14,6 +16,9 @@ const sectorLabels = {
 };
 
 const BusinessDirectory = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pageParam = parseInt(searchParams.get('page') || '1', 10);
+  const categoryParam = searchParams.get('category') || '';
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +43,52 @@ const BusinessDirectory = () => {
     };
   }, []);
 
+  const filteredBusinesses = useMemo(() => {
+    if (!categoryParam) return list;
+    return list.filter((b) => String(b.sector || '') === categoryParam);
+  }, [list, categoryParam]);
+
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(filteredBusinesses.length / BUSINESSES_PER_PAGE)),
+    [filteredBusinesses.length]
+  );
+
+  const currentPage = Number.isFinite(pageParam) && pageParam > 0
+    ? Math.min(pageParam, totalPages)
+    : 1;
+
+  useEffect(() => {
+    if (!loading && pageParam > totalPages) {
+      const params = new URLSearchParams(searchParams);
+      params.set('page', String(totalPages));
+      setSearchParams(params);
+    }
+  }, [loading, pageParam, totalPages, searchParams, setSearchParams]);
+
+  const visibleBusinesses = useMemo(() => {
+    const start = (currentPage - 1) * BUSINESSES_PER_PAGE;
+    return filteredBusinesses.slice(start, start + BUSINESSES_PER_PAGE);
+  }, [filteredBusinesses, currentPage]);
+
+  const updateCategory = (nextCategory) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextCategory) {
+      params.set('category', nextCategory);
+    } else {
+      params.delete('category');
+    }
+    params.delete('page');
+    setSearchParams(params);
+  };
+
+  const goToPage = (nextPage) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('page', String(nextPage));
+    setSearchParams(params);
+  };
+
+  const showPagination = filteredBusinesses.length > BUSINESSES_PER_PAGE;
+
   return (
     <div className="search-page container">
       <header className="search-header">
@@ -47,23 +98,43 @@ const BusinessDirectory = () => {
         </p>
       </header>
 
+      <div className="search-filters" aria-label="Filtros por categoría de emprendimiento">
+        <button
+          type="button"
+          className={`search-filter-chip ${!categoryParam ? 'active' : ''}`}
+          onClick={() => updateCategory('')}
+        >
+          Todos
+        </button>
+        {Object.entries(sectorLabels).map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            className={`search-filter-chip ${categoryParam === id ? 'active' : ''}`}
+            onClick={() => updateCategory(id)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="search-loading">Cargando emprendimientos…</div>
-      ) : list.length === 0 ? (
+      ) : filteredBusinesses.length === 0 ? (
         <div className="search-empty">
-          <h2>Aún no hay emprendimientos publicados</h2>
-          <p>Vuelve pronto o explora los productos desde la vitrina.</p>
+          <h2>No hay emprendimientos para esta categoría</h2>
+          <p>Prueba con otra categoría o vuelve a la vista general.</p>
         </div>
       ) : (
         <section className="search-section" aria-labelledby="directory-heading">
           <div className="search-section-head">
             <h2 id="directory-heading" className="search-section-title">
-              Todos los negocios
+              {categoryParam ? `Emprendimientos en ${sectorLabels[categoryParam] || categoryParam}` : 'Todos los negocios'}
             </h2>
-            <span className="search-section-count">{list.length}</span>
+            <span className="search-section-count">{visibleBusinesses.length} de {filteredBusinesses.length}</span>
           </div>
           <div className="businesses-grid">
-            {list.map((b) => (
+            {visibleBusinesses.map((b) => (
               <Link to={`/business/${b.id}`} key={b.id} className="business-card">
                 <div className="business-card-media">
                   {b.imageUrl ? (
@@ -84,6 +155,41 @@ const BusinessDirectory = () => {
               </Link>
             ))}
           </div>
+
+          {showPagination && (
+            <div className="search-pagination" aria-label="Paginación de emprendimientos">
+              <button
+                type="button"
+                className="search-pagination-btn"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 1}
+              >
+                Anterior
+              </button>
+
+              <div className="search-pagination-pages">
+                {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    type="button"
+                    className={`search-pagination-page ${pageNumber === currentPage ? 'active' : ''}`}
+                    onClick={() => goToPage(pageNumber)}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="search-pagination-btn"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>

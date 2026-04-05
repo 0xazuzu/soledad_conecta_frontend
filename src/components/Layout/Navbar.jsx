@@ -20,6 +20,7 @@ const Navbar = () => {
   const [showVenderModal, setShowVenderModal] = useState(false);
   const [venderStep, setVenderStep] = useState(1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
     if (location.pathname === '/search') {
@@ -32,6 +33,10 @@ const Navbar = () => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    setUserMenuOpen(false);
+  }, [location.pathname]);
+
   // Lock body scroll when mobile menu open
   useEffect(() => {
     if (mobileMenuOpen) {
@@ -41,6 +46,17 @@ const Navbar = () => {
     }
     return () => { document.body.style.overflow = ''; };
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (!event.target.closest('.role-switcher-dropdown')) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('click', handleOutsideClick);
+    return () => document.removeEventListener('click', handleOutsideClick);
+  }, []);
 
   const hideSearch = location.pathname.startsWith('/admin') || location.pathname.startsWith('/entrepreneur');
 
@@ -199,7 +215,7 @@ const Navbar = () => {
           </Link>
 
           <div className="nav-dropdown-wrapper">
-            <button className="nav-link nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
+            <button type="button" className="nav-link nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
               Categorías <ChevronDown size={14} />
             </button>
             <div className="nav-dropdown-content" role="menu">
@@ -250,89 +266,98 @@ const Navbar = () => {
 
         {/* Actions */}
         <div className="nav-actions">
-          <button onClick={toggleTheme} className="theme-toggle-btn" aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}>
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-          </button>
+          <div className="nav-actions-panel">
+            <button onClick={toggleTheme} className="theme-toggle-btn" aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}>
+              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
 
-          <div className="role-switcher-dropdown">
-            {isGuest ? (
-              <Link
-                to="/login"
-                className="user-menu-btn user-menu-btn-link"
-                aria-label="Iniciar sesión"
-              >
-                <User size={16} aria-hidden />
-                <span className="user-name-text">Iniciar sesión</span>
-              </Link>
-            ) : (
-              <button type="button" className="user-menu-btn">
-                <User size={16} aria-hidden />
-                <span className="user-name-text">{currentUser.name}</span>
-              </button>
-            )}
-            {(currentUser || showGuestDropdown) && (
-              <div className="dropdown-menu">
-                {isAdminRole(currentUser?.role) && (
-                  <>
-                    <div className="dropdown-title">Administración</div>
-                    {currentUser.email ? (
-                      <div className="dropdown-email">{currentUser.email}</div>
-                    ) : null}
-                    <Link to="/admin" className="dropdown-nav-link">
-                      <LayoutDashboard size={16} aria-hidden />
-                      Panel de control
-                    </Link>
-                    <Link to="/admin/metrics" className="dropdown-nav-link dropdown-nav-link-sub">
-                      Métricas
-                    </Link>
-                  </>
-                )}
-                {isMerchantRole(currentUser?.role) && (
-                  <>
-                    <div className="dropdown-title">Tu emprendimiento</div>
-                    {currentUser.email ? (
-                      <div className="dropdown-email">{currentUser.email}</div>
-                    ) : null}
-                    <Link to="/entrepreneur" className="dropdown-nav-link">
-                      <Store size={16} aria-hidden />
-                      Mi negocio
-                    </Link>
-                  </>
-                )}
-                {currentUser && (
-                  <button
-                    type="button"
-                    className="dropdown-logout-btn"
-                    onClick={() => {
-                      logout();
-                      navigate('/');
-                    }}
-                  >
-                    Cerrar sesión
-                  </button>
-                )}
-                {showGuestDropdown && users.length > 0 && (
-                  <>
-                    <div className="dropdown-title">Modo demo (local)</div>
-                    {users.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        className={
-                          currentUser?.id === u.id && !getAuthToken() ? 'active' : ''
-                        }
-                        onClick={() => {
-                          loginAs(u.id);
-                          navigate(isAdminRole(u.role) ? '/admin' : '/entrepreneur');
-                        }}
-                      >
-                        {u.name} ({u.role})
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
+            <div className={`role-switcher-dropdown ${userMenuOpen ? 'open' : ''}`}>
+              {isGuest ? (
+                <Link
+                  to="/login"
+                  className="user-menu-btn user-menu-btn-link"
+                  aria-label="Iniciar sesión"
+                >
+                  <User size={16} aria-hidden />
+                  <span className="user-name-text">Iniciar sesión</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="user-menu-btn"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                  aria-haspopup="true"
+                  aria-expanded={userMenuOpen}
+                >
+                  <User size={14} aria-hidden />
+                  <span className="user-name-text">{currentUser.name}</span>
+                  <ChevronDown size={14} className={`user-chevron ${userMenuOpen ? 'open' : ''}`} aria-hidden />
+                </button>
+              )}
+              {(currentUser || showGuestDropdown) && userMenuOpen && (
+                <div className="dropdown-menu" role="menu">
+                  {isAdminRole(currentUser?.role) && (
+                    <>
+                      <div className="dropdown-title">Administración</div>
+                      {currentUser.email ? (
+                        <div className="dropdown-email">{currentUser.email}</div>
+                      ) : null}
+                      <Link to="/admin" className="dropdown-nav-link">
+                        <LayoutDashboard size={16} aria-hidden />
+                        Panel de control
+                      </Link>
+                      <Link to="/admin/metrics" className="dropdown-nav-link dropdown-nav-link-sub">
+                        Métricas
+                      </Link>
+                    </>
+                  )}
+                  {isMerchantRole(currentUser?.role) && (
+                    <>
+                      <div className="dropdown-title">Tu emprendimiento</div>
+                      {currentUser.email ? (
+                        <div className="dropdown-email">{currentUser.email}</div>
+                      ) : null}
+                      <Link to="/entrepreneur" className="dropdown-nav-link">
+                        <Store size={16} aria-hidden />
+                        Mi negocio
+                      </Link>
+                    </>
+                  )}
+                  {currentUser && (
+                    <button
+                      type="button"
+                      className="dropdown-logout-btn"
+                      onClick={() => {
+                        logout();
+                        navigate('/');
+                      }}
+                    >
+                      Cerrar sesión
+                    </button>
+                  )}
+                  {showGuestDropdown && users.length > 0 && (
+                    <>
+                      <div className="dropdown-title">Modo demo (local)</div>
+                      {users.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          className={
+                            currentUser?.id === u.id && !getAuthToken() ? 'active' : ''
+                          }
+                          onClick={() => {
+                            loginAs(u.id);
+                            navigate(isAdminRole(u.role) ? '/admin' : '/entrepreneur');
+                          }}
+                        >
+                          {u.name} ({u.role})
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Mobile Hamburger Button */}

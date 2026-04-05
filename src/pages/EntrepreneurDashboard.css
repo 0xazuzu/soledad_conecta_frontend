@@ -180,11 +180,35 @@
   align-items: center;
   gap: 1rem;
   flex: 1;
+  flex-wrap: wrap;
 }
 
 .entre-products-search {
   max-width: 350px;
   flex: 1;
+}
+
+.entre-products-filters {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.entre-filter-select {
+  min-width: 160px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.entre-filter-select:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px rgba(29, 41, 74, 0.12);
 }
 
 .entre-products-grid {
@@ -746,6 +770,18 @@
   }
   .entre-products-toolbar-left {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .entre-products-filters {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .entre-filter-select {
+    width: 100%;
+    min-width: 0;
   }
   .entre-products-search {
     max-width: 100%;

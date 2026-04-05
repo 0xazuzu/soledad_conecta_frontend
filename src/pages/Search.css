@@ -20,6 +20,44 @@
   font-size: 1.1rem;
 }
 
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+  margin: 0 0 2.5rem;
+}
+
+.search-filter-chip {
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-secondary);
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.search-filter-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-color);
+  color: var(--text-primary);
+}
+
+.search-filter-chip.active {
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+  color: #fff;
+}
+
+[data-theme='dark'] .search-filter-chip.active {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  color: #1a1f36;
+}
+
 .search-sections {
   display: flex;
   flex-direction: column;
@@ -157,6 +195,58 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 2rem;
+}
+
+.search-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.search-pagination-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.search-pagination-btn,
+.search-pagination-page {
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.search-pagination-btn:hover,
+.search-pagination-page:hover {
+  border-color: var(--accent-color);
+  transform: translateY(-1px);
+}
+
+.search-pagination-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.search-pagination-page.active {
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+  color: #fff;
+}
+
+[data-theme='dark'] .search-pagination-page.active {
+  background: var(--accent-yellow);
+  border-color: var(--accent-yellow);
+  color: #1a1f36;
 }
 
 .product-card {

@@ -414,6 +414,8 @@ const EntrepreneurDashboard = () => {
 
   const [activeTab, setActiveTab] = useState('products');
   const [searchTerm, setSearchTerm] = useState('');
+  const [productCategoryFilter, setProductCategoryFilter] = useState('');
+  const [productStatusFilter, setProductStatusFilter] = useState('all');
 
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -518,7 +520,16 @@ const EntrepreneurDashboard = () => {
   };
 
   // ---- FILTER & STATS ----
-  const filteredProducts = products.filter((p) => p.title.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredProducts = products.filter((p) => {
+    const matchesText = p.title.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = productCategoryFilter ? p.category === productCategoryFilter : true;
+    const matchesStatus = productStatusFilter === 'all'
+      ? true
+      : productStatusFilter === 'active'
+      ? p.isActive
+      : !p.isActive;
+    return matchesText && matchesCategory && matchesStatus;
+  });
   const activeCount = products.filter((p) => p.isActive).length;
   const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
   const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
@@ -602,6 +613,29 @@ const EntrepreneurDashboard = () => {
               <div className="entre-products-search">
                 <SearchBar value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
                   onSubmit={(e) => e.preventDefault()} placeholder="Buscar en mis productos..." />
+              </div>
+              <div className="entre-products-filters">
+                <select
+                  className="entre-filter-select"
+                  value={productCategoryFilter}
+                  onChange={(e) => setProductCategoryFilter(e.target.value)}
+                  aria-label="Filtrar por categoría"
+                >
+                  <option value="">Todas las categorías</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                </select>
+                <select
+                  className="entre-filter-select"
+                  value={productStatusFilter}
+                  onChange={(e) => setProductStatusFilter(e.target.value)}
+                  aria-label="Filtrar por estado"
+                >
+                  <option value="all">Todos</option>
+                  <option value="active">Activos</option>
+                  <option value="hidden">Ocultos</option>
+                </select>
               </div>
               <span className="text-sm text-muted" style={{ whiteSpace: 'nowrap' }}>
                 {filteredProducts.length} producto{filteredProducts.length !== 1 ? 's' : ''}
