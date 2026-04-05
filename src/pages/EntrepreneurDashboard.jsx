@@ -4,6 +4,7 @@ import { useAppContext } from '../context/AppContext';
 import {
   getProductsBySeller,
   getMyBusiness,
+  createMyBusiness,
   getCategories,
   createProduct,
   updateProduct,
@@ -38,14 +39,16 @@ import { DashboardSkeleton } from '../components/UI/Skeleton';
 // SUB-COMPONENTS: Modals
 // =============================================
 
-const Modal = ({ title, onClose, children, footer }) => (
-  <div className="entre-modal-backdrop" onClick={onClose}>
+const Modal = ({ title, onClose, children, footer, canClose = true }) => (
+  <div className="entre-modal-backdrop" onClick={canClose ? onClose : undefined}>
     <div className="entre-modal" onClick={(e) => e.stopPropagation()}>
       <div className="entre-modal-header">
         <h3 className="entre-modal-title">{title}</h3>
-        <button className="entre-modal-close" onClick={onClose}>
-          <X size={20} />
-        </button>
+        {canClose && (
+          <button className="entre-modal-close" onClick={onClose}>
+            <X size={20} />
+          </button>
+        )}
       </div>
       <div className="entre-modal-body">{children}</div>
       {footer && <div className="entre-modal-footer">{footer}</div>}
@@ -237,12 +240,13 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
 // =============================================
 
 const BusinessFormModal = ({ business, onSave, onClose }) => {
+  const isEditing = !!business;
+  const isInitialSetup = !business;
+  const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
     name: business?.name || '',
     sector: business?.sector || '',
     description: business?.description || '',
-    address: business?.address || '',
-    phone: business?.phone || '',
     whatsapp: business?.whatsapp || '',
     email: business?.email || '',
     instagram: business?.socialMedia?.instagram || '',
@@ -254,13 +258,22 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const handleSubmit = () => {
-    if (!form.name.trim()) return;
+    setFormError('');
+    const hasName = !!form.name.trim();
+    const hasCategory = !!form.sector.trim();
+    const hasEmail = !!form.email.trim();
+    const hasPhone = !!form.whatsapp.trim();
+
+    if (!hasName || !hasCategory || !hasEmail || !hasPhone) {
+      setFormError('Completa nombre, sector, correo y al menos un número de contacto.');
+      return;
+    }
+
     onSave({
       name: form.name,
       sector: form.sector,
       description: form.description,
       address: form.address,
-      phone: form.phone,
       whatsapp: form.whatsapp,
       email: form.email,
       socialMedia: {
@@ -274,15 +287,30 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 
   return (
     <Modal
-      title="Editar Información del Negocio"
+      title={isEditing ? 'Editar Información del Negocio' : 'Crear mi negocio'}
       onClose={onClose}
+      canClose={!isInitialSetup}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="accent" onClick={handleSubmit}>Guardar Cambios</Button>
+          {!isInitialSetup && (
+            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          )}
+          <Button variant="accent" onClick={handleSubmit}>
+            {isEditing ? 'Guardar Cambios' : 'Crear Negocio'}
+          </Button>
         </>
       }
     >
+      {isInitialSetup && (
+        <p className="entre-form-hint" style={{ marginBottom: '1rem' }}>
+          Completa los datos para crear tu negocio y continuar.
+        </p>
+      )}
+      {formError && (
+        <p className="entre-form-hint" style={{ color: '#dc2626', marginBottom: '1rem' }}>
+          {formError}
+        </p>
+      )}
       <div className="entre-form-row">
         <div className="entre-form-group">
           <label className="entre-form-label">Nombre del negocio *</label>
@@ -290,7 +318,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
             value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
         </div>
         <div className="entre-form-group">
-          <label className="entre-form-label">Sector económico</label>
+          <label className="entre-form-label">Sector económico *</label>
           <select className="entre-form-select" value={form.sector}
             onChange={(e) => handleChange('sector', e.target.value)}>
             <option value="">Seleccionar sector</option>
@@ -310,12 +338,6 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
           value={form.description} onChange={(e) => handleChange('description', e.target.value)} />
       </div>
 
-      <div className="entre-form-group">
-        <label className="entre-form-label">Dirección</label>
-        <input className="entre-form-input" type="text" placeholder="Calle 30 #15-42, Soledad, Atlántico"
-          value={form.address} onChange={(e) => handleChange('address', e.target.value)} />
-      </div>
-
       <div className="entre-form-row">
         <div className="entre-form-group">
           <label className="entre-form-label">Teléfono</label>
@@ -330,7 +352,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
       </div>
 
       <div className="entre-form-group">
-        <label className="entre-form-label">Correo electrónico</label>
+        <label className="entre-form-label">Correo electrónico *</label>
         <input className="entre-form-input" type="email" placeholder="contacto@minegocio.com"
           value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
       </div>
@@ -382,7 +404,7 @@ const sectorLabels = {
 };
 
 const EntrepreneurDashboard = () => {
-  const { currentUser } = useAppContext();
+  const { currentUser, addToast } = useAppContext();
   const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur'].includes(role);
 
   const [business, setBusiness] = useState(null);
@@ -408,7 +430,12 @@ const EntrepreneurDashboard = () => {
           getProductsBySeller(currentUser.id),
           getCategories(),
         ]);
-        setBusiness(businessData);
+        const hasBusiness = !!(businessData && (businessData.id != null || (businessData.name && businessData.name.trim())));
+        setBusiness(hasBusiness ? businessData : null);
+        if (!hasBusiness) {
+          setShowBusinessModal(true);
+          setActiveTab('business');
+        }
         setProducts(productsData.map((p) => ({ ...p, isActive: p.isActive !== false })));
         setCategories(categoriesData);
       } catch (error) {
@@ -458,11 +485,24 @@ const EntrepreneurDashboard = () => {
 
   // ---- BUSINESS HANDLERS ----
   const handleSaveBusiness = async (formData) => {
-    if (business) {
-      await updateBusiness(business.id, formData);
-      setBusiness((prev) => ({ ...prev, ...formData }));
+    try {
+      if (business) {
+        await updateBusiness(business.id, formData);
+        setBusiness((prev) => ({ ...prev, ...formData }));
+        addToast('Información del negocio actualizada.', 'success');
+      } else {
+        const createdBusiness = await createMyBusiness(formData);
+        setBusiness(createdBusiness || {
+          ...formData,
+          id: Date.now(),
+          socialMedia: formData.socialMedia || { instagram: '', facebook: '', tiktok: '' },
+        });
+        addToast('Negocio creado exitosamente.', 'success');
+      }
+      setShowBusinessModal(false);
+    } catch (error) {
+      addToast(error?.message || 'No se pudo guardar el negocio.', 'error', 5000);
     }
-    setShowBusinessModal(false);
   };
 
   // ---- FILTER & STATS ----
@@ -657,14 +697,7 @@ const EntrepreneurDashboard = () => {
                 <p className="entre-section-subtitle">Así pueden comunicarse contigo los clientes.</p>
                 <div className="entre-info-grid">
                   <div className="entre-info-item">
-                    <span className="entre-info-label">Teléfono</span>
-                    <span className="entre-info-value">
-                      <Phone size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-                      {business.phone || 'No definido'}
-                    </span>
-                  </div>
-                  <div className="entre-info-item">
-                    <span className="entre-info-label">WhatsApp</span>
+                    <span className="entre-info-label">Telefono/WhatsApp</span>
                     <span className="entre-info-value">{business.whatsapp || 'No definido'}</span>
                   </div>
                   <div className="entre-info-item">

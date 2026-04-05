@@ -284,6 +284,16 @@ export function normalizeArticle(raw) {
 
 export function normalizeBusiness(raw) {
   if (!raw) return null;
+
+  let rrss = raw.rrss;
+  if (typeof rrss === 'string') {
+    try {
+      rrss = JSON.parse(rrss);
+    } catch {
+      rrss = {};
+    }
+  }
+
   return {
     id: raw.id,
     ownerId: raw.owner_id ?? raw.ownerId ?? raw.user_id ?? null,
@@ -291,17 +301,26 @@ export function normalizeBusiness(raw) {
     sector: raw.sector ?? raw.category ?? 'services',
     description: raw.description ?? '',
     address: raw.address ?? raw.direccion ?? '',
-    phone: raw.phone ?? raw.telefono ?? '',
-    whatsapp: raw.whatsapp ?? raw.phone ?? '',
-    email: raw.email ?? '',
+    phone: raw.phone ?? raw.telefono ?? raw.contact_number ?? '',
+    whatsapp: raw.whatsapp ?? raw.phone ?? raw.contact_number ?? '',
+    email: raw.email ?? raw.contact_email ?? '',
     socialMedia: {
-      instagram: raw.instagram ?? raw.socialMedia?.instagram ?? '',
-      facebook: raw.facebook ?? raw.socialMedia?.facebook ?? '',
-      tiktok: raw.tiktok ?? raw.socialMedia?.tiktok ?? '',
+      instagram: raw.instagram ?? raw.socialMedia?.instagram ?? rrss?.instagram ?? '',
+      facebook: raw.facebook ?? raw.socialMedia?.facebook ?? rrss?.facebook ?? '',
+      tiktok: raw.tiktok ?? raw.socialMedia?.tiktok ?? rrss?.tiktok ?? '',
     },
-    imageUrl: raw.imageUrl ?? raw.image_url ?? raw.photo ?? '',
+    imageUrl: raw.imageUrl ?? raw.image_url ?? raw.photo ?? raw.logo ?? '',
     isActive: raw.state === 1 || raw.is_active !== false || raw.isActive !== false,
   };
+}
+
+function isBusinessPayload(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  const hasId = raw.id != null;
+  const hasName = typeof raw.name === 'string' && raw.name.trim().length > 0;
+  const hasCategory = typeof (raw.category ?? raw.sector) === 'string' && String(raw.category ?? raw.sector).trim().length > 0;
+  const hasContact = typeof (raw.contact_email ?? raw.contact_number ?? raw.email ?? raw.phone) === 'string' && String(raw.contact_email ?? raw.contact_number ?? raw.email ?? raw.phone).trim().length > 0;
+  return hasId || hasName || hasCategory || hasContact;
 }
 
 async function fetchArticleRows() {
@@ -521,6 +540,73 @@ export const getMyBusiness = async () => {
 
   const rows = unwrapResults(json);
   if (rows.length) {
+    return isBusinessPayload(rows[0]) ? normalizeBusiness(rows[0]) : null;
+  }
+
+  const raw = json?.result ?? json?.results ?? json?.data ?? json?.business ?? json;
+  if (Array.isArray(raw) && raw.length > 0) {
+    return isBusinessPayload(raw[0]) ? normalizeBusiness(raw[0]) : null;
+  }
+
+  if (raw && typeof raw === 'object') {
+    return isBusinessPayload(raw) ? normalizeBusiness(raw) : null;
+  }
+
+  return null;
+};
+
+export const createMyBusiness = async (data) => {
+  const rrss = {
+    instagram: data?.socialMedia?.instagram ?? '',
+    facebook: data?.socialMedia?.facebook ?? '',
+    tiktok: data?.socialMedia?.tiktok ?? '',
+  };
+
+  const payload = {
+    name: data?.name ?? '',
+    description: data?.description ?? '',
+    contact_email: data?.email ?? '',
+    contact_number: data?.phone ?? data?.whatsapp ?? '',
+    category: data?.sector ?? '',
+    logo: data?.imageUrl ?? '',
+    rrss: JSON.stringify(rrss),
+    state: 1,
+  };
+
+  const endpoints = [`${API_BASE}/my-business/create`, `${API_BASE}/my-business/create/`];
+  let res = null;
+  let json = null;
+  let text = '';
+
+  for (const endpoint of endpoints) {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    text = await res.text();
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (res.ok) break;
+    if (res.status !== 404) {
+      throw new Error(json?.message || json?.error || `No se pudo crear el negocio (HTTP ${res.status}).`);
+    }
+  }
+
+  if (!res || !res.ok) {
+    throw new Error('No se pudo crear el negocio. Endpoint no encontrado.');
+  }
+
+  const rows = unwrapResults(json || {});
+  if (rows.length) {
     return normalizeBusiness(rows[0]);
   }
 
@@ -533,7 +619,7 @@ export const getMyBusiness = async () => {
     return normalizeBusiness(raw);
   }
 
-  return null;
+  return normalizeBusiness(payload);
 };
 
 export const getBusinessByOwner = async (ownerId) => {
