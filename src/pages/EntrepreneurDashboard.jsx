@@ -449,6 +449,11 @@ const EntrepreneurDashboard = () => {
 
   // ---- PRODUCT HANDLERS ----
   const handleSaveProduct = async (formData) => {
+    if (!editingProduct && (!formData.images || !formData.images.some((img) => img?.file))) {
+      addToast('Debes subir al menos una imagen para crear el producto.', 'error', 5000);
+      return;
+    }
+
     // Para la UI, usamos la primera imagen como imageUrl
     const imageUrl = formData.images && formData.images.length > 0 
       ? formData.images[0].preview 
@@ -456,15 +461,22 @@ const EntrepreneurDashboard = () => {
     
     const productToSave = { ...formData, imageUrl };
 
-    if (editingProduct) {
-      await updateProduct(editingProduct.id, productToSave);
-      setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...productToSave } : p));
-    } else {
-      const newProduct = await createProduct({ ...productToSave, sellerId: currentUser.id, isActive: true });
-      setProducts((prev) => [...prev, newProduct]);
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, productToSave);
+        setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...productToSave } : p));
+        addToast('Producto actualizado correctamente.', 'success');
+      } else {
+        const newProduct = await createProduct({ ...productToSave, sellerId: currentUser.id, isActive: true });
+        setProducts((prev) => [...prev, newProduct]);
+        addToast('Producto creado correctamente.', 'success');
+      }
+
+      setShowProductModal(false);
+      setEditingProduct(null);
+    } catch (error) {
+      addToast(error?.message || 'No se pudo guardar el producto.', 'error', 5000);
     }
-    setShowProductModal(false);
-    setEditingProduct(null);
   };
 
   const handleEditProduct = (product) => {

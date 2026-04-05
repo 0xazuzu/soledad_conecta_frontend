@@ -200,7 +200,7 @@ const ProductDetails = () => {
         if (!cancelled && b) {
           setBusinessContact({
             name: b.name,
-            phone: (b.whatsapp || b.phone || '').replace(/\D/g, ''),
+            phone: (b.whatsapp).replace(/\D/g, ''),
           });
         }
       } catch (e) {
@@ -246,8 +246,8 @@ const ProductDetails = () => {
       <div className="pd-card">
         {/* Image */}
         <div className="pd-image-side">
-          {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.title} />
+          {product.imageUrl || product.image_url ? (
+            <img src={product.imageUrl || product.image_url} alt={product.title} />
           ) : (
             <ShoppingBag size={120} className="pd-image-placeholder" />
           )}
@@ -255,10 +255,6 @@ const ProductDetails = () => {
 
         {/* Details */}
         <div className="pd-details-side">
-          <div className="pd-meta-row">
-            <span className="pd-meta-text">Nuevo | +{soldCount} vendidos</span>
-            <button className="pd-fav-btn"><Heart size={22} /></button>
-          </div>
 
           <h1 className="pd-title">{product.title}</h1>
 

@@ -2,20 +2,21 @@
 
 import { mockUsers, mockCategories, mockMetrics, mockReviews, mockPqrs } from '../data/mockData';
 
-/** API en producción (cuando el front llama al host sin proxy). El servidor debe enviar CORS o usar mismo dominio con rewrite. */
-const DEFAULT_REMOTE_API_BASE = 'https://soledad-back.azuzu.dev/api';
+/**
+ * Base por defecto same-origin para evitar CORS en navegador.
+ * En dev/preview Vite hace proxy; en producción se espera rewrite/proxy del host.
+ */
+const DEFAULT_API_BASE = 'https://soledad-back.azuzu.dev/api';
 
 /**
- * - Sin `VITE_API_URL` en **desarrollo** (`npm run dev`): usa `/api` → Vite hace proxy a `soledad-back.azuzu.dev` (evita CORS).
- * - **Build** (`npm run build`): usa la URL remota por defecto; el API debe permitir el origen del front (cabeceras CORS).
- * - Opcional en cualquier modo: `VITE_API_URL` (sin slash final), p. ej. otra API de producción.
- * - `npm run preview` con CORS roto: en `.env.local` pon `VITE_API_URL=/api` para usar el proxy de preview.
+ * - Sin `VITE_API_URL`: usa `/api` en cualquier modo (evita CORS cuando existe proxy/rewrite).
+ * - Opcional: `VITE_API_URL` (sin slash final), p. ej. URL absoluta de otra API.
+ * - Si `VITE_API_URL` es URL absoluta, el backend debe habilitar CORS para el origen del front.
  */
 const API_BASE = (() => {
   const fromEnv = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
   if (fromEnv) return fromEnv;
-  if (import.meta.env.DEV) return '/api';
-  return DEFAULT_REMOTE_API_BASE;
+  return DEFAULT_API_BASE;
 })();
 
 const AUTH_STORAGE_KEY = 'soledad-conecta-auth';
@@ -216,9 +217,7 @@ export async function loginWithPassword(email, password) {
     console.info(
       '[api] POST',
       url,
-      '(en dev el navegador ve localhost; Vite reenvía a',
-      `${DEFAULT_REMOTE_API_BASE}/login`,
-      ')'
+      '(en dev el navegador llama same-origin y Vite proxy reenvía al backend)'
     );
   }
   const res = await fetch(url, {
@@ -267,6 +266,7 @@ async function apiGet(path) {
 export function normalizeArticle(raw) {
   if (!raw) return null;
   const businessId = raw.business_id ?? raw.businessId;
+  const mainImageUrl = raw.mainImage?.image_url ?? raw.mainImage?.imageUrl ?? null;
   return {
     id: raw.id,
     title: raw.name ?? raw.title ?? '',
@@ -278,7 +278,7 @@ export function normalizeArticle(raw) {
     state: raw.state,
     isActive: raw.state === 1 || raw.isActive !== false,
     category: raw.category || 'general',
-    imageUrl: raw.image_url || raw.imageUrl || null,
+    imageUrl: mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null,
   };
 }
 
@@ -378,37 +378,60 @@ export const getProductsBySeller = async (sellerId) => {
 };
 
 export const createProduct = async (productData) => {
-  // En una app real usaríamos FormData:
-  /*
-  const formData = new FormData();
-  formData.append('title', productData.title);
-  formData.append('description', productData.description);
-  formData.append('price', productData.price);
-  formData.append('stock', productData.stock);
-  formData.append('category', productData.category);
-  formData.append('sellerId', productData.sellerId);
-  productData.images.forEach((img, index) => {
-    if (img.file) formData.append('images', img.file);
-  });
-  const res = await fetch(`${API_BASE}/articles`, { 
-    method: 'POST', 
-    headers: getAuthHeaders(),
-    body: formData 
-  });
-  return res.json();
-  */
+  const name = (productData?.title ?? productData?.name ?? '').trim();
+  const description = productData?.description ?? '';
+  const quantity = String(parseInt(productData?.stock ?? productData?.quantity ?? 0, 10) || 0);
+  const price = String(Number(productData?.price ?? 0) || 0);
+  const imageFile = productData?.images?.find((img) => img?.file instanceof File)?.file ?? null;
 
-  // Simulación para el dashboard:
-  return new Promise((resolve) => {
-    const newProduct = {
-      ...productData,
-      id: Date.now(),
-      title: productData.title || productData.name,
-      stock: parseInt(productData.stock, 10) || 0,
-      imageUrl: productData.imageUrl || (productData.images?.[0]?.preview),
-    };
-    setTimeout(() => resolve(newProduct), 500);
+  if (!name) {
+    throw new Error('El nombre del producto es obligatorio.');
+  }
+  if (!imageFile) {
+    throw new Error('Debes subir al menos una imagen del producto.');
+  }
+
+  const formData = new FormData();
+  formData.append('name', name);
+  formData.append('description', description);
+  formData.append('quantity', quantity);
+  formData.append('price', price);
+  formData.append('image', imageFile);
+
+  const res = await fetch(`${API_BASE}/my-business/products/create`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+    },
+    body: formData,
   });
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(json?.message || json?._error || text || `No se pudo crear el producto (HTTP ${res.status}).`);
+  }
+
+  return {
+    id: json?.result ?? Date.now(),
+    title: name,
+    description,
+    price: Number(price),
+    stock: Number(quantity),
+    category: productData?.category || 'general',
+    sellerId: productData?.sellerId,
+    businessId: productData?.businessId ?? null,
+    state: 1,
+    isActive: true,
+    imageUrl: productData?.images?.[0]?.preview ?? null,
+    images: productData?.images ?? [],
+  };
 };
 
 export const updateProduct = async (productId, productData) => {
