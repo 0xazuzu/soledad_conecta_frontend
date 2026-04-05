@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import {
   getProductsBySeller,
-  getBusinessByOwner,
+  getMyBusiness,
   getCategories,
   createProduct,
   updateProduct,
@@ -404,7 +404,7 @@ const EntrepreneurDashboard = () => {
       setLoading(true);
       try {
         const [businessData, productsData, categoriesData] = await Promise.all([
-          getBusinessByOwner(currentUser.id),
+          getMyBusiness(),
           getProductsBySeller(currentUser.id),
           getCategories(),
         ]);

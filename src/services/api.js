@@ -500,7 +500,46 @@ export const getBusinesses = async () => {
   return synthesizeBusinessesFromArticles();
 };
 
+export const getMyBusiness = async () => {
+  const res = await fetch(`${API_BASE}/my-business/`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+
+  if (!json) return null;
+
+  const rows = unwrapResults(json);
+  if (rows.length) {
+    return normalizeBusiness(rows[0]);
+  }
+
+  const raw = json?.result ?? json?.results ?? json?.data ?? json?.business ?? json;
+  if (Array.isArray(raw) && raw.length > 0) {
+    return normalizeBusiness(raw[0]);
+  }
+
+  if (raw && typeof raw === 'object') {
+    return normalizeBusiness(raw);
+  }
+
+  return null;
+};
+
 export const getBusinessByOwner = async (ownerId) => {
+  const myBusiness = await getMyBusiness();
+  if (myBusiness) return myBusiness;
+
   const businesses = await getBusinesses();
   return businesses.find((b) => b.ownerId === ownerId) || null;
 };
