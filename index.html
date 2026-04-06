@@ -4,13 +4,13 @@
     <!-- Google tag / Tag Manager loaded from Vite env vars -->
     <script>
       (function () {
-        var gaId = '%VITE_GA_MEASUREMENT_ID%';
-        var gtmId = '%VITE_GTM_ID%';
+        var gaId = '%MEASUREMENT_ID%';
+        var gtmId = '%GTM_ID%';
         var hasValue = function (value, placeholder) {
           return value && value !== placeholder;
         };
 
-        if (hasValue(gaId, '%VITE_GA_MEASUREMENT_ID%')) {
+        if (hasValue(gaId, '%MEASUREMENT_ID%')) {
           var gaScript = document.createElement('script');
           gaScript.async = true;
           gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
@@ -22,7 +22,7 @@
           window.gtag('config', gaId);
         }
 
-        if (hasValue(gtmId, '%VITE_GTM_ID%')) {
+        if (hasValue(gtmId, '%GTM_ID%')) {
           window.dataLayer = window.dataLayer || [];
           window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
 
@@ -53,7 +53,7 @@
   </head>
   <body>
     <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=%VITE_GTM_ID%"
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=%GTM_ID%"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
