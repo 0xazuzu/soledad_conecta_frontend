@@ -4,6 +4,7 @@ import { AppProvider } from './context/AppContext';
 import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 import ToastContainer from './components/UI/ToastContainer';
+import CookieBanner from './components/UI/CookieBanner';
 import Home from './pages/Home';
 import Search from './pages/Search';
 import Productos from './pages/Productos';
@@ -96,6 +97,7 @@ function App() {
             </Routes>
           </main>
           <Footer />
+          <CookieBanner />
         </div>
       </Router>
     </AppProvider>
