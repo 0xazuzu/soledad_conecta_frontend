@@ -352,12 +352,12 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
           <select className="entre-form-select" value={form.sector}
             onChange={(e) => handleChange('sector', e.target.value)}>
             <option value="">Seleccionar sector</option>
-            <option value="fashion">Moda</option>
-            <option value="health-beauty">Salud y Belleza</option>
-            <option value="food">Alimentos</option>
-            <option value="services">Servicios</option>
-            <option value="home">Hogar</option>
-            <option value="restaurants">Restaurantes</option>
+            <option value="moda">Moda</option>
+            <option value="salud y belleza">Salud y Belleza</option>
+            <option value="alimentos">Alimentos</option>
+            <option value="servicios">Servicios</option>
+            <option value="hogar">Hogar</option>
+            <option value="restaurantes">Restaurantes</option>
           </select>
         </div>
       </div>
