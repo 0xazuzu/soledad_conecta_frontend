@@ -64,6 +64,17 @@ const BusinessProfile = () => {
     fetchData();
   }, [id]);
 
+  // Tag Manager Tracker para visualización de negocio
+  useEffect(() => {
+    if (business) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'ver_negocio',
+        negocio_nombre: business.name,
+      });
+    }
+  }, [business?.id]);
+
   // Rating promedio
   const avgRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
