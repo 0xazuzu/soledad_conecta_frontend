@@ -9,19 +9,52 @@ import Skeleton, { ProductCardSkeleton } from '../components/UI/Skeleton';
 const PRODUCTS_PER_PAGE = 12;
 
 const sectorLabels = {
-  fashion: 'Moda',
-  'health-beauty': 'Salud y Belleza',
-  food: 'Alimentos',
-  services: 'Servicios',
-  home: 'Hogar',
-  restaurants: 'Restaurantes',
+  moda: 'Moda',
+  'salud-belleza': 'Salud y Belleza',
+  alimentos: 'Alimentos',
+  servicios: 'Servicios',
+  hogar: 'Hogar',
+  restaurantes: 'Restaurantes',
+};
+
+const sectorAliases = {
+  fashion: 'moda',
+  moda: 'moda',
+  'health-beauty': 'salud-belleza',
+  salud: 'salud-belleza',
+  belleza: 'salud-belleza',
+  'salud y belleza': 'salud-belleza',
+  'salud-belleza': 'salud-belleza',
+  food: 'alimentos',
+  alimentos: 'alimentos',
+  comida: 'alimentos',
+  services: 'servicios',
+  servicio: 'servicios',
+  servicios: 'servicios',
+  home: 'hogar',
+  hogar: 'hogar',
+  restaurants: 'restaurantes',
+  restaurante: 'restaurantes',
+  restaurantes: 'restaurantes',
+};
+
+const normalizeSector = (value) => {
+  if (!value) return '';
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/_/g, '-');
+  return sectorAliases[key] || key;
 };
 
 const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { categories } = useAppContext();
   const query = searchParams.get('q') || '';
-  const category = searchParams.get('category') || '';
+  const categoryRaw = searchParams.get('category') || '';
+  const category = normalizeSector(categoryRaw);
   const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
   const [selectedCategory, setSelectedCategory] = useState(category);
   
@@ -59,7 +92,7 @@ const Search = () => {
   const updateCategory = (nextCategory) => {
     const params = new URLSearchParams(searchParams);
     if (nextCategory) {
-      params.set('category', nextCategory);
+      params.set('category', normalizeSector(nextCategory));
     } else {
       params.delete('category');
     }
@@ -68,7 +101,17 @@ const Search = () => {
     setSelectedCategory(nextCategory);
   };
 
-  const categoryOptions = useMemo(() => categories || [], [categories]);
+  const categoryOptions = useMemo(() => Object.entries(sectorLabels).map(([id, name]) => ({ id, name })), []);
+
+  useEffect(() => {
+    if (!categoryRaw) return;
+    const normalized = normalizeSector(categoryRaw);
+    if (normalized && normalized !== categoryRaw) {
+      const params = new URLSearchParams(searchParams);
+      params.set('category', normalized);
+      setSearchParams(params, { replace: true });
+    }
+  }, [categoryRaw, searchParams, setSearchParams]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(products.length / PRODUCTS_PER_PAGE)),
@@ -98,10 +141,10 @@ const Search = () => {
 
   const summaryLine = useMemo(() => {
     if (query && selectedCategory) {
-      return `Resultados de artículos para "${query}" en ${selectedCategory.replace(/-/g, ' ')}`;
+      return `Resultados de artículos para "${query}" en ${sectorLabels[selectedCategory] || selectedCategory.replace(/-/g, ' ')}`;
     }
     if (query) return `Resultados de artículos para "${query}"`;
-    if (selectedCategory) return `Filtrado por categoría: ${selectedCategory.replace(/-/g, ' ')}`;
+    if (selectedCategory) return `Filtrado por categoría: ${sectorLabels[selectedCategory] || selectedCategory.replace(/-/g, ' ')}`;
     return 'Catálogo de artículos activos';
   }, [query, selectedCategory]);
 

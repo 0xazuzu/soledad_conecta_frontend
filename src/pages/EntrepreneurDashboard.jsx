@@ -247,15 +247,44 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
     name: business?.name || '',
     sector: business?.sector || '',
     description: business?.description || '',
+    address: business?.address || '',
+    phone: business?.phone || '',
     whatsapp: business?.whatsapp || '',
     email: business?.email || '',
     instagram: business?.socialMedia?.instagram || '',
     facebook: business?.socialMedia?.facebook || '',
     tiktok: business?.socialMedia?.tiktok || '',
-    imageUrl: business?.imageUrl || '',
+    logo: business?.imageUrl ? [{ preview: business.imageUrl, isExisting: true }] : [],
   });
 
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleLogoChange = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const [file] = files;
+
+    setForm((prev) => {
+      const existing = prev.logo?.[0];
+      if (existing?.isNew && existing.preview) {
+        URL.revokeObjectURL(existing.preview);
+      }
+      return {
+        ...prev,
+        logo: [{ file, preview: URL.createObjectURL(file), isNew: true }],
+      };
+    });
+  };
+
+  const removeLogo = () => {
+    setForm((prev) => {
+      const current = prev.logo?.[0];
+      if (current?.isNew && current.preview) {
+        URL.revokeObjectURL(current.preview);
+      }
+      return { ...prev, logo: [] };
+    });
+  };
 
   const handleSubmit = () => {
     setFormError('');
@@ -281,7 +310,8 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
         facebook: form.facebook,
         tiktok: form.tiktok,
       },
-      imageUrl: form.imageUrl,
+      logo: form.logo,
+      imageUrl: form.logo?.[0]?.preview || '',
     });
   };
 
@@ -377,14 +407,50 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 
       <div className="entre-form-group">
         <label className="entre-form-label">Imagen / Logo del negocio</label>
-        <input className="entre-form-input" type="url" placeholder="https://ejemplo.com/logo.jpg"
-          value={form.imageUrl} onChange={(e) => handleChange('imageUrl', e.target.value)} />
-        {form.imageUrl && (
-          <div className="entre-img-preview-wrapper">
-            <img src={form.imageUrl} alt="Preview" className="entre-img-preview"
-              onError={(e) => (e.target.style.display = 'none')} />
+        <div
+          className="entre-file-upload-zone"
+          onClick={() => document.getElementById('business-logo-input').click()}
+          onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('dragover'); }}
+          onDragLeave={(e) => { e.preventDefault(); e.currentTarget.classList.remove('dragover'); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+              handleLogoChange({ target: { files: e.dataTransfer.files } });
+            }
+          }}
+        >
+          <input
+            id="business-logo-input"
+            type="file"
+            accept="image/*"
+            onChange={handleLogoChange}
+            style={{ display: 'none' }}
+          />
+          <div className="entre-upload-content">
+            <ImageIcon size={32} />
+            <p>Haz clic o arrastra el logo aquí</p>
+            <span>Se recomienda 800x800px. Formatos JPG, PNG o WEBP.</span>
+          </div>
+        </div>
+
+        {form.logo && form.logo.length > 0 && (
+          <div className="entre-images-preview-grid" style={{ marginTop: '1rem', maxWidth: '160px' }}>
+            <div className="entre-img-preview-item is-primary">
+              <img src={form.logo[0].preview} alt="Logo del negocio" />
+              <span className="entre-img-badge">Logo</span>
+              <button
+                type="button"
+                className="entre-img-remove"
+                onClick={removeLogo}
+                title="Eliminar logo"
+              >
+                <X size={14} />
+              </button>
+            </div>
           </div>
         )}
+        <p className="entre-form-hint">Sube una imagen desde tu dispositivo para el logo de tu negocio.</p>
       </div>
     </Modal>
   );
@@ -568,11 +634,23 @@ const EntrepreneurDashboard = () => {
             <div className="entre-business-avatar-placeholder"><Store size={32} /></div>
           )}
           <div className="entre-business-info">
-            <h1 className="entre-business-name">{business?.name || 'Mi Negocio'}</h1>
+            <h1 className="entre-business-name">
+              {business?.name || 'Mi Negocio'}
+              {business && (
+                <span className={`entre-status-badge ${business.isActive ? 'active' : 'inactive'}`}>
+                  {business.isActive ? 'Público' : 'Oculto'}
+                </span>
+              )}
+            </h1>
             <p className="entre-business-sector">{sectorLabels[business?.sector] || 'Sin sector'}</p>
             {business?.address && (
               <p className="entre-business-address"><MapPin size={14} /> {business.address}</p>
             )}
+            <div className="entre-business-quick-contact">
+              {business?.whatsapp && <span title="WhatsApp"><Phone size={14} /></span>}
+              {business?.email && <span title="Email"><Mail size={14} /></span>}
+              {business?.socialMedia?.instagram && <span title="Instagram"><Instagram size={14} /></span>}
+            </div>
           </div>
           <Button variant="secondary" size="sm" className="entre-edit-btn" onClick={() => setShowBusinessModal(true)}>
             <Pencil size={14} /> Editar
@@ -582,15 +660,19 @@ const EntrepreneurDashboard = () => {
         <div className="entre-stats-row">
           <div className="entre-stat-card">
             <div className="entre-stat-value accent">{products.length}</div>
-            <div className="entre-stat-label">Productos</div>
+            <div className="entre-stat-label">Total Productos</div>
           </div>
           <div className="entre-stat-card">
             <div className="entre-stat-value green">{activeCount}</div>
-            <div className="entre-stat-label">Activos</div>
+            <div className="entre-stat-label">Públicos (Visibles)</div>
           </div>
           <div className="entre-stat-card">
-            <div className="entre-stat-value orange">{lowStockCount > 0 ? lowStockCount : totalStock}</div>
-            <div className="entre-stat-label">{lowStockCount > 0 ? 'Stock bajo' : 'En inventario'}</div>
+            <div className="entre-stat-value blue">{totalStock}</div>
+            <div className="entre-stat-label">Uds. Inventario</div>
+          </div>
+          <div className={`entre-stat-card ${lowStockCount > 0 ? 'alert' : ''}`}>
+            <div className="entre-stat-value orange">{lowStockCount}</div>
+            <div className="entre-stat-label">Alertas de Stock</div>
           </div>
         </div>
       </div>
@@ -612,7 +694,7 @@ const EntrepreneurDashboard = () => {
             <div className="entre-products-toolbar-left">
               <div className="entre-products-search">
                 <SearchBar value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-                  onSubmit={(e) => e.preventDefault()} placeholder="Buscar en mis productos..." />
+                  onSubmit={(e) => e.preventDefault()} placeholder="Buscar en mis productos..." isLocalSearch={true} />
               </div>
               <div className="entre-products-filters">
                 <select
@@ -727,13 +809,6 @@ const EntrepreneurDashboard = () => {
                   <div className="entre-info-item full-width">
                     <span className="entre-info-label">Descripción</span>
                     <span className="entre-info-value">{business.description || 'Sin descripción'}</span>
-                  </div>
-                  <div className="entre-info-item full-width">
-                    <span className="entre-info-label">Dirección</span>
-                    <span className="entre-info-value">
-                      <MapPin size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-                      {business.address || 'No definida'}
-                    </span>
                   </div>
                 </div>
               </div>

@@ -528,6 +528,7 @@ const paginatedCategories = filteredCategories.slice(
           onChange={(e) => { setProductSearch(e.target.value); setCurrentPage(1); }}
           onSubmit={(e) => e.preventDefault()}
           placeholder="Buscar por producto o emprendimiento..."
+          isLocalSearch={true}
         />
       </div>
       <span className="admin-products-info">
@@ -655,6 +656,7 @@ const paginatedCategories = filteredCategories.slice(
           onChange={(e) => { setBusinessSearch(e.target.value); setBusinessPage(1); }}
           onSubmit={(e) => e.preventDefault()}
           placeholder="Buscar por nombre de negocio..."
+          isLocalSearch={true}
         />
       </div>
       <span className="admin-products-info">
@@ -778,6 +780,7 @@ const paginatedCategories = filteredCategories.slice(
           onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
           onSubmit={(e) => e.preventDefault()}
           placeholder="Buscar por nombre, rol o correo..."
+          isLocalSearch={true}
         />
       </div>
       <span className="admin-products-info">
@@ -908,6 +911,7 @@ const paginatedCategories = filteredCategories.slice(
           onChange={(e) => { setCategorySearch(e.target.value); setCategoryPage(1); }}
           onSubmit={(e) => e.preventDefault()}
           placeholder="Buscar por nombre o ID de categoría..."
+          isLocalSearch={true}
         />
       </div>
       <span className="admin-products-info">

@@ -42,6 +42,36 @@ function mapApiRole(role) {
   return 'comerciante';
 }
 
+const CATEGORY_ALIASES = {
+  fashion: 'fashion',
+  moda: 'fashion',
+  'health-beauty': 'health-beauty',
+  salud: 'health-beauty',
+  belleza: 'health-beauty',
+  'salud y belleza': 'health-beauty',
+  food: 'food',
+  alimentos: 'food',
+  comida: 'food',
+  services: 'services',
+  servicio: 'services',
+  servicios: 'services',
+  home: 'home',
+  hogar: 'home',
+  restaurants: 'restaurants',
+  restaurante: 'restaurants',
+  restaurantes: 'restaurants',
+};
+
+function normalizeCategoryId(value, fallback = 'services') {
+  if (value == null) return fallback;
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return CATEGORY_ALIASES[key] || CATEGORY_ALIASES[key.replace(/_/g, '-')] || key || fallback;
+}
+
 /** Usuario de sesión alineado con el resto de la app (id, name, email, role). */
 export function normalizeSessionUser(json, token, fallbackEmail) {
   let raw =
@@ -277,7 +307,7 @@ export function normalizeArticle(raw) {
     sellerId: businessId,
     state: raw.state,
     isActive: raw.state === 1 || raw.isActive !== false,
-    category: raw.category || 'general',
+    category: normalizeCategoryId(raw.category, 'services'),
     imageUrl: mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null,
   };
 }
@@ -298,7 +328,7 @@ export function normalizeBusiness(raw) {
     id: raw.id,
     ownerId: raw.owner_id ?? raw.ownerId ?? raw.user_id ?? null,
     name: raw.name ?? raw.nombre ?? '',
-    sector: raw.sector ?? raw.category ?? 'services',
+    sector: normalizeCategoryId(raw.sector ?? raw.category, 'services'),
     description: raw.description ?? '',
     address: raw.address ?? raw.direccion ?? '',
     phone: raw.phone ?? raw.telefono ?? raw.contact_number ?? '',
@@ -338,7 +368,7 @@ async function synthesizeBusinessesFromArticles() {
     id,
     ownerId: null,
     name: articles.find(a => a.business_id === id)?.business_name ?? `Emprendimiento #${id}`,
-    sector: articles.find(a => a.business_id === id)?.category ?? 'services',
+    sector: normalizeCategoryId(articles.find(a => a.business_id === id)?.category, 'services'),
     description: 'Un emprendimiento destacado en la Vitrina de Soledad.',
     address: 'Soledad, Atlántico',
     phone: '',
@@ -532,7 +562,7 @@ export const deleteUser = async (userId) => {
 // ----------------------------------------
 
 export const getBusinesses = async () => {
-  for (const path of ['/businesses', '/businesses/all']) {
+  for (const path of ['/businesses']) {
     const json = await apiGet(path);
     if (json) {
       const rows = unwrapResults(json);
@@ -585,13 +615,37 @@ export const createMyBusiness = async (data) => {
     tiktok: data?.socialMedia?.tiktok ?? '',
   };
 
-  const payload = {
-    name: data?.name ?? '',
-    description: data?.description ?? '',
-    contact_email: data?.email ?? '',
-    contact_number: data?.phone ?? data?.whatsapp ?? '',
-    category: data?.sector ?? '',
-    logo: data?.imageUrl ?? '',
+  const name = data?.name ?? '';
+  const description = data?.description ?? '';
+  const contactEmail = data?.email ?? '';
+  const contactNumber = data?.phone ?? data?.whatsapp ?? '';
+  const category = data?.sector ?? '';
+  const logoFile = data?.logo?.[0]?.file ?? null;
+  const existingLogoUrl = data?.imageUrl ?? data?.logo?.[0]?.preview ?? '';
+
+  const formData = new FormData();
+  formData.append('name', name);
+  formData.append('description', description);
+  formData.append('contact_email', contactEmail);
+  formData.append('contact_number', contactNumber);
+  formData.append('category', category);
+  formData.append('rrss', JSON.stringify(rrss));
+  formData.append('state', '1');
+
+  if (logoFile) {
+    formData.append('image', logoFile);
+  } else if (existingLogoUrl) {
+    // Fallback cuando no se reemplaza la imagen y el backend permite URL.
+    formData.append('image', existingLogoUrl);
+  }
+
+  const jsonPayload = {
+    name,
+    description,
+    contact_email: contactEmail,
+    contact_number: contactNumber,
+    category,
+    logo: existingLogoUrl,
     rrss: JSON.stringify(rrss),
     state: 1,
   };
@@ -605,10 +659,9 @@ export const createMyBusiness = async (data) => {
     res = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         ...getAuthHeaders(),
       },
-      body: JSON.stringify(payload),
+      body: formData,
     });
 
     text = await res.text();
@@ -616,6 +669,25 @@ export const createMyBusiness = async (data) => {
       json = text ? JSON.parse(text) : null;
     } catch {
       json = null;
+    }
+
+    if (!res.ok && (res.status === 400 || res.status === 415)) {
+      // Compatibilidad para backends que esperan JSON.
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify(jsonPayload),
+      });
+
+      text = await res.text();
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
     }
 
     if (res.ok) break;
@@ -642,7 +714,10 @@ export const createMyBusiness = async (data) => {
     return normalizeBusiness(raw);
   }
 
-  return normalizeBusiness(payload);
+  return normalizeBusiness({
+    ...jsonPayload,
+    imageUrl: existingLogoUrl,
+  });
 };
 
 export const getBusinessByOwner = async (ownerId) => {

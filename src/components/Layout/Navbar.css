@@ -28,7 +28,10 @@
   justify-content: space-between;
   min-height: 72px;
   gap: 1.25rem;
+  padding: 0 2rem;
+  width: 100%;
 }
+
 
 /* Logo */
 .nav-logo {
@@ -128,6 +131,68 @@
   height: 1.5px;
   background-color: currentColor;
   border-radius: var(--radius-full);
+}
+
+/* Dashboard Navigation Mode */
+.nav-dashboard-mode {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  margin-left: auto; /* Pushes itself to the right side */
+  margin-right: 0.5rem;
+  background: color-mix(in srgb, var(--surface-color) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+[data-theme="dark"] .nav-dashboard-mode {
+  border: 1px solid color-mix(in srgb, var(--border-color) 30%, transparent);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dashboard-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0 0.3rem;
+}
+
+[data-theme="dark"] .dashboard-indicator {
+  color: var(--text-primary);
+}
+
+.dashboard-divider {
+  width: 1px;
+  height: 16px;
+  background-color: var(--border-color);
+  margin: 0 0.2rem;
+  opacity: 0.7;
+}
+
+.dashboard-back-link {
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent-yellow-soft) 40%, transparent);
+  color: var(--accent-color) !important;
+}
+
+[data-theme="dark"] .dashboard-back-link {
+  background: rgba(255, 221, 26, 0.1);
+  color: var(--accent-yellow) !important;
+}
+
+.dashboard-back-link:hover {
+  background: var(--accent-yellow-soft);
+  transform: translateY(-1px);
 }
 
 .nav-dropdown-trigger {
@@ -291,9 +356,10 @@
 
 /* === Search Wrapper === */
 .nav-search-wrapper {
-  flex: 0 1 300px;
-  margin-left: 0.25rem;
-  margin-right: 0.5rem;
+  flex: 1 1 auto;
+  max-width: 480px;
+  margin-left: 1rem;
+  margin-right: 1.5rem;
 }
 
 [data-theme="dark"] .nav-search-wrapper input {
@@ -802,6 +868,10 @@ a.user-menu-btn-link:visited {
 @media (max-width: 768px) {
   .nav-content {
     min-height: 64px;
+  }
+
+  .nav-content.nav-content-compact {
+    gap: 0.6rem;
   }
 
   .nav-center-menu {

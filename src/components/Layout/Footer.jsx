@@ -30,14 +30,16 @@ const Footer = () => {
             <Link to="/" className="footer-link"><Home size={14} /> Vitrina</Link>
             <Link to="/emprendimientos" className="footer-link"><Store size={14} /> Emprendimientos</Link>
             <Link to="/search" className="footer-link"><ShoppingBag size={14} /> Buscar productos</Link>
-            <Link to="/pqrs" className="footer-link"><MessageSquarePlus size={14} /> PQRS</Link>
           </div>
 
-          {/* Institutional Links */}
+          {/* External Links */}
           <div className="footer-links-col">
-            <span className="footer-links-title">Institucional</span>
-            <Link to="/admin" className="footer-link"><Shield size={14} /> Panel Admin</Link>
-            <Link to="/admin/metrics" className="footer-link"><BarChart3 size={14} /> Métricas</Link>
+            <span className="footer-links-title">Enlaces</span>
+            <Link to="/seguridad" className="footer-link">Seguridad</Link>
+            <Link to="/privacidad" className="footer-link">Aviso de Privacidad</Link>
+            <Link to="/terminos" className="footer-link">Términos</Link>
+            <Link to="/contacto" className="footer-link">Contacto</Link>
+            <Link to="/servicio" className="footer-link">Servicio</Link>
           </div>
         </div>
 

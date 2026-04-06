@@ -6,19 +6,52 @@ import './Search.css';
 
 const BUSINESSES_PER_PAGE = 12;
 
-const sectorLabels = {
-  fashion: 'Moda',
-  'health-beauty': 'Salud y Belleza',
-  food: 'Alimentos',
-  services: 'Servicios',
-  home: 'Hogar',
-  restaurants: 'Restaurantes',
+const sectorOptions = {
+  moda: 'Moda',
+  'salud-belleza': 'Salud y Belleza',
+  alimentos: 'Alimentos',
+  servicios: 'Servicios',
+  hogar: 'Hogar',
+  restaurantes: 'Restaurantes',
+};
+
+const sectorAliases = {
+  fashion: 'moda',
+  moda: 'moda',
+  'health-beauty': 'salud-belleza',
+  salud: 'salud-belleza',
+  belleza: 'salud-belleza',
+  'salud y belleza': 'salud-belleza',
+  'salud-belleza': 'salud-belleza',
+  food: 'alimentos',
+  alimentos: 'alimentos',
+  comida: 'alimentos',
+  services: 'servicios',
+  servicio: 'servicios',
+  servicios: 'servicios',
+  home: 'hogar',
+  hogar: 'hogar',
+  restaurants: 'restaurantes',
+  restaurante: 'restaurantes',
+  restaurantes: 'restaurantes',
+};
+
+const normalizeSector = (value) => {
+  if (!value) return '';
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/_/g, '-');
+  return sectorAliases[key] || key;
 };
 
 const BusinessDirectory = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
-  const categoryParam = searchParams.get('category') || '';
+  const categoryParamRaw = searchParams.get('category') || '';
+  const categoryParam = normalizeSector(categoryParamRaw);
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -45,7 +78,7 @@ const BusinessDirectory = () => {
 
   const filteredBusinesses = useMemo(() => {
     if (!categoryParam) return list;
-    return list.filter((b) => String(b.sector || '') === categoryParam);
+    return list.filter((b) => normalizeSector(b.sector) === categoryParam);
   }, [list, categoryParam]);
 
   const totalPages = useMemo(
@@ -65,6 +98,16 @@ const BusinessDirectory = () => {
     }
   }, [loading, pageParam, totalPages, searchParams, setSearchParams]);
 
+  useEffect(() => {
+    if (!categoryParamRaw) return;
+    const normalized = normalizeSector(categoryParamRaw);
+    if (normalized && normalized !== categoryParamRaw) {
+      const params = new URLSearchParams(searchParams);
+      params.set('category', normalized);
+      setSearchParams(params, { replace: true });
+    }
+  }, [categoryParamRaw, searchParams, setSearchParams]);
+
   const visibleBusinesses = useMemo(() => {
     const start = (currentPage - 1) * BUSINESSES_PER_PAGE;
     return filteredBusinesses.slice(start, start + BUSINESSES_PER_PAGE);
@@ -73,7 +116,7 @@ const BusinessDirectory = () => {
   const updateCategory = (nextCategory) => {
     const params = new URLSearchParams(searchParams);
     if (nextCategory) {
-      params.set('category', nextCategory);
+      params.set('category', normalizeSector(nextCategory));
     } else {
       params.delete('category');
     }
@@ -106,7 +149,7 @@ const BusinessDirectory = () => {
         >
           Todos
         </button>
-        {Object.entries(sectorLabels).map(([id, name]) => (
+        {Object.entries(sectorOptions).map(([id, name]) => (
           <button
             key={id}
             type="button"
@@ -129,7 +172,7 @@ const BusinessDirectory = () => {
         <section className="search-section" aria-labelledby="directory-heading">
           <div className="search-section-head">
             <h2 id="directory-heading" className="search-section-title">
-              {categoryParam ? `Emprendimientos en ${sectorLabels[categoryParam] || categoryParam}` : 'Todos los negocios'}
+              {categoryParam ? `Emprendimientos en ${sectorOptions[categoryParam] || categoryParam}` : 'Todos los negocios'}
             </h2>
             <span className="search-section-count">{visibleBusinesses.length} de {filteredBusinesses.length}</span>
           </div>
@@ -147,7 +190,7 @@ const BusinessDirectory = () => {
                 </div>
                 <div className="business-card-body">
                   <span className="business-card-sector">
-                    {sectorLabels[b.sector] || b.sector || 'Emprendimiento'}
+                    {sectorOptions[normalizeSector(b.sector)] || b.sector || 'Emprendimiento'}
                   </span>
                   <h3 className="business-card-name">{b.name}</h3>
                   {b.description && <p className="business-card-desc">{b.description}</p>}

@@ -143,7 +143,6 @@ const Home = () => {
         <section className="home-horizontal-section" aria-label="Productos recomendados">
           <div className="section-header">
              <h2>Podria Gustarte</h2>
-             <Link to="/search" className="see-all">Ver historial</Link>
           </div>
           <div className="horizontal-scroll-container">
             {products.slice(0, 10).map(product => (
@@ -175,7 +174,6 @@ const Home = () => {
             <div className="home-main-section">
               <div className="section-header">
                 <h2>Ver todas las ofertas</h2>
-                <Link to="/search" className="see-all">Ver catálogo completo <ArrowRight size={14} /></Link>
               </div>
               <div className="home-products-grid">
                 {products.slice(0, 8).map(product => (

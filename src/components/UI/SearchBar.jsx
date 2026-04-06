@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ShoppingBag, Store, ArrowRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { searchProducts, searchBusinesses, formatCOP } from '../../services/api';
 
-const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => {
+const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLocalSearch = false }) => {
   const [results, setResults] = useState({ products: [], businesses: [] });
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [viewAllPressed, setViewAllPressed] = useState(false);
   const dropdownRef = useRef(null);
+  const viewAllTimerRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -17,10 +20,17 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      if (viewAllTimerRef.current) {
+        clearTimeout(viewAllTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
+    if (isLocalSearch) return;
+
     const timer = setTimeout(async () => {
       if (value.trim().length >= 2) {
         setLoading(true);
@@ -53,6 +63,19 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
     navigate(path);
   };
 
+  const handleViewAllResults = () => {
+    if (viewAllTimerRef.current) {
+      clearTimeout(viewAllTimerRef.current);
+    }
+    setViewAllPressed(true);
+    setShowDropdown(false);
+    viewAllTimerRef.current = window.setTimeout(() => {
+      navigate(`/search?q=${encodeURIComponent(value)}`);
+      setViewAllPressed(false);
+      viewAllTimerRef.current = null;
+    }, 140);
+  };
+
   const totalResults = results.products.length + results.businesses.length;
 
   return (
@@ -77,7 +100,9 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
               outline: 'none',
               transition: 'border-color 0.2s'
             }}
-            onFocus={() => value.trim().length >= 2 && totalResults > 0 && setShowDropdown(true)}
+            onFocus={() => {
+              if (!isLocalSearch && value.trim().length >= 2 && totalResults > 0) setShowDropdown(true);
+            }}
           />
           {loading && (
             <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: '12px', color: 'var(--text-secondary)' }} />
@@ -85,7 +110,16 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
         </div>
       </form>
 
-      {showDropdown && (value.trim().length >= 2) && (
+      {!isLocalSearch && showDropdown && (value.trim().length >= 2) && createPortal(
+        <div
+          className="search-focus-overlay"
+          onMouseDown={() => setShowDropdown(false)}
+          aria-hidden="true"
+        />,
+        document.body
+      )}
+
+      {!isLocalSearch && showDropdown && (value.trim().length >= 2) && (
         <div className="search-dropdown glass-panel" style={{
           position: 'absolute',
           top: 'calc(100% + 8px)',
@@ -142,13 +176,15 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
                 </div>
               )}
               
-              <div 
-                className="search-view-all" 
-                onClick={() => handleResultClick(`/search?q=${encodeURIComponent(value)}`)}
-                style={{ padding: '0.75rem', textAlign: 'center', fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-color)', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+              <button
+                type="button"
+                className={`search-view-all ${viewAllPressed ? 'pressed' : ''}`}
+                onMouseDown={() => setViewAllPressed(true)}
+                onClick={handleViewAllResults}
+                style={{ padding: '0.85rem 0.9rem', textAlign: 'center', fontSize: '0.9rem', fontWeight: 800, color: 'var(--accent-color)', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.55rem', width: '100%', background: 'transparent', borderLeft: 'none', borderRight: 'none', borderBottom: 'none', cursor: 'pointer', transition: 'background-color 0.15s ease, transform 0.15s ease, color 0.15s ease' }}
               >
                 Ver todos los resultados <ArrowRight size={14} />
-              </div>
+              </button>
             </>
           ) : (
             <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
@@ -159,8 +195,23 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar..." }) => 
       )}
       
       <style>{`
+        .search-focus-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(3, 8, 20, 0.5);
+          z-index: 90;
+          backdrop-filter: blur(1px);
+          -webkit-backdrop-filter: blur(1px);
+          animation: searchOverlayIn 0.16s ease-out;
+        }
+        .search-dropdown {
+          z-index: 1000 !important;
+        }
         .search-item:hover { background-color: var(--bg-color) !important; }
+        .search-view-all:hover { background-color: color-mix(in srgb, var(--accent-yellow-soft) 36%, transparent) !important; }
+        .search-view-all.pressed { background-color: color-mix(in srgb, var(--accent-yellow-soft) 62%, transparent) !important; transform: translateY(1px); color: var(--text-primary) !important; }
         .animate-spin { animation: spin 1s linear infinite; }
+        @keyframes searchOverlayIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       `}</style>
     </div>

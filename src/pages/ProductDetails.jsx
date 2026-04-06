@@ -309,12 +309,6 @@ const ProductDetails = () => {
         <h2 className="pd-description-title">Lo que tienes que saber de este producto</h2>
         <div className="pd-description-body">
           <p>{product.description}</p>
-          <ul>
-            <li>Categoría: <span className="pd-category-badge">{categoryLabels[product.category] || product.category}</span></li>
-            <li>Garantía extendida por el vendedor.</li>
-            <li>Revisado bajo calidad estricta.</li>
-            <li>Excelente rendimiento y durabilidad garantizada.</li>
-          </ul>
         </div>
       </div>
 

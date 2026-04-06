@@ -25,6 +25,8 @@ const Navbar = () => {
   useEffect(() => {
     if (location.pathname === '/search') {
       setSearchTerm(searchParams.get('q') || '');
+    } else {
+      setSearchTerm('');
     }
   }, [location.pathname, searchParams]);
 
@@ -58,7 +60,10 @@ const Navbar = () => {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, []);
 
-  const hideSearch = location.pathname.startsWith('/admin') || location.pathname.startsWith('/entrepreneur');
+  const isAdminView = location.pathname.startsWith('/admin');
+  const isEntrepreneurView = location.pathname.startsWith('/entrepreneur');
+  const isDashboardView = isAdminView || isEntrepreneurView;
+  const hideSearch = isDashboardView;
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -109,90 +114,118 @@ const Navbar = () => {
             </div>
           )}
 
-          <div className="nav-mobile-links">
-            <Link 
-              to="/" 
-              className={`nav-mobile-link ${location.pathname === '/' ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Vitrina
-            </Link>
-            <Link 
-              to="/emprendimientos" 
-              className={`nav-mobile-link ${location.pathname === '/emprendimientos' ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Store size={20} /> Emprendimientos
-            </Link>
-            <button 
-              className="nav-mobile-link"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setVenderStep(1);
-                setShowVenderModal(true);
-              }}
-            >
-              <ShoppingBag size={20} /> Vender
-            </button>
-            <Link 
-              to="/pqrs" 
-              className={`nav-mobile-link ${location.pathname === '/pqrs' ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <HelpCircle size={20} /> Ayudas / PQR
-            </Link>
-
-            <div className="nav-mobile-divider" />
-
-            {categories && categories.length > 0 && (
-              <>
-                <div className="nav-mobile-section-title">Categorías</div>
-                {categories.map(cat => (
-                  <Link 
-                    key={cat.id} 
-                    to={`/search?category=${cat.id}`} 
-                    className="nav-mobile-link nav-mobile-link-sub"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    {cat.name}
-                  </Link>
-                ))}
-              </>
-            )}
-
-            <div className="nav-mobile-divider" />
-
-            {isGuest ? (
+          {isDashboardView ? (
+            <div className="nav-mobile-links">
+              <div className="nav-mobile-section-title">
+                {isAdminView ? 'Panel de Administración' : 'Panel de Emprendedor'}
+              </div>
               <Link 
-                to="/login" 
+                to="/" 
                 className="nav-mobile-link"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <User size={20} /> Iniciar sesión
+                <ShoppingBag size={20} /> Volver a la vitrina
               </Link>
-            ) : (
-              <>
-                <div className="nav-mobile-section-title">{currentUser.name}</div>
-                {isAdminRole(currentUser.role) && (
-                  <Link to="/admin" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
-                    <LayoutDashboard size={20} /> Panel Admin
-                  </Link>
-                )}
-                {isMerchantRole(currentUser.role) && (
-                  <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
-                    <Store size={20} /> Mi negocio
-                  </Link>
-                )}
-                <button 
-                  className="nav-mobile-link" 
-                  onClick={() => { logout(); navigate('/'); setMobileMenuOpen(false); }}
-                  style={{ color: '#ef4444' }}
+              <div className="nav-mobile-divider" />
+
+              {isGuest ? (
+                <Link 
+                  to="/login" 
+                  className="nav-mobile-link"
+                  onClick={() => setMobileMenuOpen(false)}
                 >
-                  Cerrar sesión
-                </button>
-              </>
-            )}
-          </div>
+                  <User size={20} /> Iniciar sesión
+                </Link>
+              ) : (
+                <>
+                  <div className="nav-mobile-section-title">{currentUser.name}</div>
+                  <button 
+                    className="nav-mobile-link" 
+                    onClick={() => { logout(); navigate('/'); setMobileMenuOpen(false); }}
+                    style={{ color: '#ef4444' }}
+                  >
+                    Cerrar sesión
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="nav-mobile-links">
+              <Link 
+                to="/" 
+                className={`nav-mobile-link ${location.pathname === '/' ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Inicio
+              </Link>
+              <Link 
+                to="/productos"
+                className={`nav-mobile-link ${location.pathname === '/productos' ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <ShoppingBag size={20} /> Productos
+              </Link>
+              <Link 
+                to="/emprendimientos" 
+                className={`nav-mobile-link ${location.pathname === '/emprendimientos' ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Store size={20} /> Emprendimientos
+              </Link>
+              <button 
+                className="nav-mobile-link"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setVenderStep(1);
+                  setShowVenderModal(true);
+                }}
+              >
+                <ShoppingBag size={20} /> Vender
+              </button>
+              <Link 
+                to="/pqrs" 
+                className={`nav-mobile-link ${location.pathname === '/pqrs' ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <HelpCircle size={20} /> Ayudas / PQR
+              </Link>
+
+              <div className="nav-mobile-divider" />
+
+              {isGuest ? (
+                <Link 
+                  to="/login" 
+                  className="nav-mobile-link"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <User size={20} /> Iniciar sesión
+                </Link>
+              ) : (
+                <>
+                  <div className="nav-mobile-section-title">{currentUser.name}</div>
+                  {isAdminRole(currentUser.role) && (
+                    <Link to="/admin" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                      <LayoutDashboard size={20} /> Panel Admin
+                    </Link>
+                  )}
+                  {isMerchantRole(currentUser.role) && (
+                    <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                      <Store size={20} /> Mi negocio
+                    </Link>
+                  )}
+                  <button 
+                    className="nav-mobile-link" 
+                    onClick={() => { logout(); navigate('/'); setMobileMenuOpen(false); }}
+                    style={{ color: '#ef4444' }}
+                  >
+                    Cerrar sesión
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+
         </nav>
       </>,
       document.body
@@ -201,7 +234,7 @@ const Navbar = () => {
 
   return (
     <header className="navbar-container">
-      <div className="container nav-content">
+      <div className="nav-content">
         <div className="nav-left">
           <Link to="/" className="nav-logo" aria-label="Soledad Conecta Inicio">
             <span className="nav-logo-text-soledad">SOLEDAD</span>
@@ -209,48 +242,49 @@ const Navbar = () => {
           </Link>
         </div>
 
-        <nav className="nav-center-menu" aria-label="Navegación principal">
-          <Link to="/" className={`nav-link ${location.pathname === '/' ? 'active' : ''}`}>
-            Vitrina
-          </Link>
-
-          <div className="nav-dropdown-wrapper">
-            <button type="button" className="nav-link nav-dropdown-trigger" aria-haspopup="true" aria-expanded="false">
-              Categorías <ChevronDown size={14} />
-            </button>
-            <div className="nav-dropdown-content" role="menu">
-              {categories && categories.length > 0 ? (
-                categories.map(cat => (
-                  <Link 
-                    key={cat.id} 
-                    to={`/search?category=${cat.id}`} 
-                    className="nav-dropdown-item"
-                    role="menuitem"
-                  >
-                    {cat.name}
-                  </Link>
-                ))
-              ) : (
-                <span className="nav-dropdown-empty">Cargando...</span>
-              )}
+        {isDashboardView ? (
+          <nav className="nav-center-menu nav-dashboard-mode" aria-label="Navegación del panel">
+            <div className="dashboard-indicator">
+              {isAdminView ? <LayoutDashboard size={16} /> : <Store size={16} />}
+              <span className="dashboard-indicator-text">
+                {isAdminView ? 'Admin' : 'Mi Negocio'}
+              </span>
             </div>
-          </div>
+            <div className="dashboard-divider"></div>
+            <Link to="/" className="nav-link dashboard-back-link">
+              <ShoppingBag size={14} /> Vitrina
+            </Link>
+          </nav>
+        ) : (
+          <nav className="nav-center-menu" aria-label="Navegación principal">
+            <Link to="/" className={`nav-link ${location.pathname === '/' ? 'active' : ''}`}>
+              Inicio
+            </Link>
 
-          <button 
-            className="nav-link" 
-            onClick={() => {
-              setVenderStep(1);
-              setShowVenderModal(true);
-            }}
-            aria-label="Información para vender"
-          >
-            Vender
-          </button>
+            <Link to="/productos" className={`nav-link ${location.pathname === '/productos' ? 'active' : ''}`}>
+              Productos
+            </Link>
 
-          <Link to="/pqrs" className={`nav-link ${location.pathname === '/pqrs' ? 'active' : ''}`}>
-            Ayudas / PQR
-          </Link>
-        </nav>
+            <Link to="/emprendimientos" className={`nav-link ${location.pathname === '/emprendimientos' ? 'active' : ''}`}>
+              Emprendimientos
+            </Link>
+
+            <button 
+              className="nav-link" 
+              onClick={() => {
+                setVenderStep(1);
+                setShowVenderModal(true);
+              }}
+              aria-label="Información para vender"
+            >
+              Vender
+            </button>
+
+            <Link to="/pqrs" className={`nav-link ${location.pathname === '/pqrs' ? 'active' : ''}`}>
+              Ayudas / PQR
+            </Link>
+          </nav>
+        )}
 
         {/* Search Bar */}
         {!hideSearch && (
