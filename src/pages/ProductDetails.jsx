@@ -189,6 +189,16 @@ const ProductDetails = () => {
   const product = products.find(p => p.id === parseInt(id, 10));
 
   useEffect(() => {
+    if (product) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        'event': 'ver_producto',
+        'producto_nombre': product.title || product.name
+      });
+    }
+  }, [product?.id]);
+
+  useEffect(() => {
     if (!product?.businessId) {
       setBusinessContact(null);
       return;
