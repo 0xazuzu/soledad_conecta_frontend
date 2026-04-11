@@ -162,7 +162,6 @@ const Home = () => {
                     <span className="scroll-product-price">{formatCOP(product.price)}</span>
                     {product.discount && <span className="scroll-product-discount" aria-label="Descuento">{product.discount}% OFF</span>}
                   </div>
-                  <span className="scroll-product-shipping">Envío gratis</span>
                 </div>
               </Link>
             ))}

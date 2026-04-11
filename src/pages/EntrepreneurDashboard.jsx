@@ -461,12 +461,12 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 // =============================================
 
 const sectorLabels = {
-  fashion: 'Moda',
-  'health-beauty': 'Salud y Belleza',
-  food: 'Alimentos',
-  services: 'Servicios',
-  home: 'Hogar',
-  restaurants: 'Restaurantes',
+  "moda": 'Moda',
+  "salud y belleza": 'Salud y Belleza',
+  "alimentos": 'Alimentos',
+  "servicios": 'Servicios',
+  "hogar": 'Hogar',
+  "restaurantes": 'Restaurantes',
 };
 
 const EntrepreneurDashboard = () => {
