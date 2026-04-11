@@ -344,6 +344,22 @@ export function normalizeBusiness(raw) {
   };
 }
 
+function buildBusinessRequestData(data = {}, businessId = null) {
+  return {
+    business_id: businessId ?? data?.business_id ?? data?.id ?? null,
+    name: data?.name ?? '',
+    description: data?.description ?? '',
+    contact_number: data?.contact_number ?? data?.phone ?? data?.whatsapp ?? '',
+    contact_email: data?.contact_email ?? data?.email ?? '',
+    category: data?.category ?? data?.sector ?? '',
+    rrss: {
+      instagram: data?.socialMedia?.instagram ?? data?.instagram ?? '',
+      facebook: data?.socialMedia?.facebook ?? data?.facebook ?? '',
+      tiktok: data?.socialMedia?.tiktok ?? data?.tiktok ?? '',
+    },
+  };
+}
+
 function isBusinessPayload(raw) {
   if (!raw || typeof raw !== 'object') return false;
   const hasId = raw.id != null;
@@ -726,17 +742,13 @@ export const getMyBusiness = async () => {
 };
 
 export const createMyBusiness = async (data) => {
-  const rrss = {
-    instagram: data?.socialMedia?.instagram ?? '',
-    facebook: data?.socialMedia?.facebook ?? '',
-    tiktok: data?.socialMedia?.tiktok ?? '',
-  };
-
-  const name = data?.name ?? '';
-  const description = data?.description ?? '';
-  const contactEmail = data?.email ?? '';
-  const contactNumber = data?.phone ?? data?.whatsapp ?? '';
-  const category = data?.sector ?? '';
+  const requestData = buildBusinessRequestData(data);
+  const name = requestData.name;
+  const description = requestData.description;
+  const contactEmail = requestData.contact_email;
+  const contactNumber = requestData.contact_number;
+  const category = requestData.category;
+  const rrss = requestData.rrss;
   const logoFile = data?.logo?.[0]?.file ?? null;
   const existingLogoUrl = data?.imageUrl ?? data?.logo?.[0]?.preview ?? '';
 
@@ -763,11 +775,11 @@ export const createMyBusiness = async (data) => {
     contact_number: contactNumber,
     category,
     logo: existingLogoUrl,
-    rrss: JSON.stringify(rrss),
+    rrss,
     state: 1,
   };
 
-  const endpoints = [`${API_BASE}/my-business/create`, `${API_BASE}/my-business/create/`];
+  const endpoints = [`${API_BASE}/my-business/create`];
   let res = null;
   let json = null;
   let text = '';
@@ -861,7 +873,53 @@ export const getBusinessById = async (businessId) => {
 };
 
 export const updateBusiness = async (businessId, data) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  const requestData = buildBusinessRequestData(data, businessId);
+  const endpoints = [`${API_BASE}/my-business/edit`, `${API_BASE}/my-business/edit/`];
+  const methods = ['PATCH'];
+
+  let lastError = null;
+
+  for (const endpoint of endpoints) {
+    for (const method of methods) {
+      const res = await fetch(endpoint, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify(requestData),
+      });
+
+      const text = await res.text();
+      let json = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+
+      if (res.ok) {
+        const raw = json?.result ?? json?.results ?? json?.data ?? json?.business ?? json;
+        if (Array.isArray(raw) && raw.length > 0) {
+          return normalizeBusiness(raw[0]);
+        }
+        if (raw && typeof raw === 'object') {
+          return normalizeBusiness(raw);
+        }
+        return normalizeBusiness({
+          ...requestData,
+          imageUrl: data?.imageUrl ?? data?.logo?.[0]?.preview ?? data?.logo?.preview ?? '',
+        });
+      }
+
+      lastError = new Error(json?.message || json?.error || `No se pudo actualizar el negocio (HTTP ${res.status}).`);
+      if (![404, 405, 501].includes(res.status)) {
+        throw lastError;
+      }
+    }
+  }
+
+  throw lastError || new Error('No se pudo actualizar el negocio. Endpoint no encontrado.');
 };
 
 export const addBusiness = async (data) => {
