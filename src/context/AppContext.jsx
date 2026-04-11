@@ -4,10 +4,28 @@ import {
   getProducts,
   getAuthSession,
   loginWithPassword,
+  logoutFromApi,
   clearAuthSession,
 } from '../services/api';
 
-const AppContext = createContext();
+const AppContext = createContext({
+  users: [],
+  products: [],
+  productsLoading: true,
+  categories: [],
+  currentUser: null,
+  theme: 'light',
+  toggleTheme: () => {},
+  login: async () => null,
+  logout: async () => {},
+  loginAs: () => {},
+  addProduct: () => {},
+  toggleProductStatus: () => {},
+  addEntrepreneur: () => {},
+  toasts: [],
+  addToast: () => {},
+  removeToast: () => {},
+});
 
 const THEME_STORAGE_KEY = 'soledad-conecta-theme';
 
@@ -107,9 +125,15 @@ export const AppProvider = ({ children }) => {
     return user;
   };
 
-  const logout = () => {
-    clearAuthSession();
-    setCurrentUser(null);
+  const logout = async () => {
+    try {
+      await logoutFromApi();
+    } catch {
+      // Si falla el backend, mantenemos cierre local para no bloquear al usuario.
+    } finally {
+      clearAuthSession();
+      setCurrentUser(null);
+    }
   };
 
   /** Demo local: no JWT; útil solo en desarrollo sin API de auth. */

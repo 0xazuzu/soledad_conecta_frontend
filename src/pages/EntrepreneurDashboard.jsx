@@ -75,6 +75,41 @@ const ConfirmModal = ({ itemName, onConfirm, onCancel }) => (
   </Modal>
 );
 
+const sectorLabels = {
+  moda: 'Moda',
+  'salud y belleza': 'Salud y Belleza',
+  alimentos: 'Alimentos',
+  servicios: 'Servicios',
+  hogar: 'Hogar',
+  restaurantes: 'Restaurantes',
+};
+
+const sectorAliases = {
+  moda: 'moda',
+  fashion: 'moda',
+  'salud y belleza': 'salud y belleza',
+  'salud-belleza': 'salud y belleza',
+  salud: 'salud y belleza',
+  belleza: 'salud y belleza',
+  'health-beauty': 'salud y belleza',
+  alimentos: 'alimentos',
+  comida: 'alimentos',
+  food: 'alimentos',
+  servicios: 'servicios',
+  servicio: 'servicios',
+  services: 'servicios',
+  hogar: 'hogar',
+  home: 'hogar',
+  restaurantes: 'restaurantes',
+  restaurante: 'restaurantes',
+  restaurants: 'restaurantes',
+};
+
+const normalizeSector = (value) => {
+  const key = String(value || '').trim().toLowerCase();
+  return sectorAliases[key] || key;
+};
+
 // =============================================
 // PRODUCT FORM MODAL
 // =============================================
@@ -245,7 +280,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
     name: business?.name || '',
-    sector: business?.sector || '',
+    sector: normalizeSector(business?.sector || ''),
     description: business?.description || '',
     address: business?.address || '',
     phone: business?.phone || '',
@@ -291,20 +326,28 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
     const hasName = !!form.name.trim();
     const hasCategory = !!form.sector.trim();
     const hasEmail = !!form.email.trim();
-    const hasPhone = !!form.whatsapp.trim();
+    const whatsappDigits = String(form.whatsapp || '').replace(/\D/g, '');
+    const isValidWhatsapp = whatsappDigits.length === 10 && whatsappDigits.startsWith('3');
+    const hasPhone = !!(form.phone.trim() || form.whatsapp.trim());
 
     if (!hasName || !hasCategory || !hasEmail || !hasPhone) {
       setFormError('Completa nombre, sector, correo y al menos un número de contacto.');
       return;
     }
 
+    if (form.whatsapp.trim() && !isValidWhatsapp) {
+      setFormError('El WhatsApp debe comenzar con 3 y tener exactamente 10 dígitos.');
+      return;
+    }
+
     onSave({
-      name: form.name,
-      sector: form.sector,
+      name: form.name.trim(),
+      sector: normalizeSector(form.sector),
       description: form.description,
       address: form.address,
-      whatsapp: form.whatsapp,
-      email: form.email,
+      phone: form.phone.trim(),
+      whatsapp: form.whatsapp.trim(),
+      email: form.email.trim(),
       socialMedia: {
         instagram: form.instagram,
         facebook: form.facebook,
@@ -459,15 +502,6 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
 // =============================================
 // MAIN DASHBOARD COMPONENT
 // =============================================
-
-const sectorLabels = {
-  "moda": 'Moda',
-  "salud y belleza": 'Salud y Belleza',
-  "alimentos": 'Alimentos',
-  "servicios": 'Servicios',
-  "hogar": 'Hogar',
-  "restaurantes": 'Restaurantes',
-};
 
 const EntrepreneurDashboard = () => {
   const { currentUser, addToast } = useAppContext();

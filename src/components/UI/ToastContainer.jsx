@@ -4,23 +4,25 @@ import { CheckCircle, AlertCircle, Info, X } from 'lucide-react';
 import './Toast.css';
 
 const ToastContainer = () => {
-  const { toasts, removeToast } = useAppContext();
+  const context = useAppContext() || {};
+  const toasts = Array.isArray(context.toasts) ? context.toasts : [];
+  const removeToast = typeof context.removeToast === 'function' ? context.removeToast : () => {};
 
   if (!toasts || toasts.length === 0) return null;
 
   return (
     <div className="toast-container">
       {toasts.map((toast) => (
-        <div key={toast.id} className={`toast toast-${toast.type}`} role="alert">
+        <div key={toast?.id ?? `${toast?.type || 'info'}-${toast?.message || 'toast'}`} className={`toast toast-${toast?.type || 'info'}`} role="alert">
           <div className="toast-icon">
-            {toast.type === 'success' && <CheckCircle size={20} />}
-            {toast.type === 'error' && <AlertCircle size={20} />}
-            {toast.type === 'info' && <Info size={20} />}
+            {(toast?.type || 'info') === 'success' && <CheckCircle size={20} />}
+            {(toast?.type || 'info') === 'error' && <AlertCircle size={20} />}
+            {(toast?.type || 'info') === 'info' && <Info size={20} />}
           </div>
           <div className="toast-content">
-            <p className="toast-message">{toast.message}</p>
+            <p className="toast-message">{String(toast?.message ?? '')}</p>
           </div>
-          <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Cerrar notificación">
+          <button type="button" className="toast-close" onClick={() => removeToast(toast?.id)} aria-label="Cerrar notificación">
             <X size={16} />
           </button>
         </div>

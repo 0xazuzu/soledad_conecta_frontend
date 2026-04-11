@@ -24,11 +24,18 @@ import './BusinessProfile.css';
 import { BusinessProfileSkeleton } from '../components/UI/Skeleton';
 
 const sectorLabels = {
+  moda: 'Moda',
   fashion: 'Moda',
+  'salud y belleza': 'Salud y Belleza',
+  'salud-belleza': 'Salud y Belleza',
   'health-beauty': 'Salud y Belleza',
+  alimentos: 'Alimentos',
   food: 'Alimentos',
+  servicios: 'Servicios',
   services: 'Servicios',
+  hogar: 'Hogar',
   home: 'Hogar',
+  restaurantes: 'Restaurantes',
   restaurants: 'Restaurantes',
 };
 
@@ -132,14 +139,6 @@ const BusinessProfile = () => {
             <p className="biz-hero-sector">{sectorLabels[business.sector] || 'Emprendimiento'}</p>
             {business.address && (
               <p className="biz-hero-address"><MapPin size={14} /> {business.address}</p>
-            )}
-          </div>
-
-          <div className="biz-hero-actions">
-            {business.whatsapp && (
-              <Button variant="whatsapp" size="sm" onClick={handleWhatsApp}>
-                <MessageCircle size={16} /> Contactar por WhatsApp
-              </Button>
             )}
           </div>
         </div>

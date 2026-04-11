@@ -62,6 +62,27 @@ const CATEGORY_ALIASES = {
   restaurantes: 'restaurants',
 };
 
+const BUSINESS_SECTOR_ALIASES = {
+  fashion: 'moda',
+  moda: 'moda',
+  'health-beauty': 'salud y belleza',
+  salud: 'salud y belleza',
+  belleza: 'salud y belleza',
+  'salud-belleza': 'salud y belleza',
+  'salud y belleza': 'salud y belleza',
+  food: 'alimentos',
+  alimentos: 'alimentos',
+  comida: 'alimentos',
+  services: 'servicios',
+  servicio: 'servicios',
+  servicios: 'servicios',
+  home: 'hogar',
+  hogar: 'hogar',
+  restaurants: 'restaurantes',
+  restaurante: 'restaurantes',
+  restaurantes: 'restaurantes',
+};
+
 function normalizeCategoryId(value, fallback = 'services') {
   if (value == null) return fallback;
   const key = String(value)
@@ -70,6 +91,39 @@ function normalizeCategoryId(value, fallback = 'services') {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
   return CATEGORY_ALIASES[key] || CATEGORY_ALIASES[key.replace(/_/g, '-')] || key || fallback;
+}
+
+function normalizeBusinessSector(value, fallback = 'servicios') {
+  if (value == null) return fallback;
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/_/g, '-');
+  return BUSINESS_SECTOR_ALIASES[key] || key || fallback;
+}
+
+function resolveMediaUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('data:') || raw.startsWith('blob:')) {
+    return raw;
+  }
+
+  const apiOrigin = (() => {
+    try {
+      return new URL(API_BASE).origin;
+    } catch {
+      return '';
+    }
+  })();
+
+  if (!apiOrigin) return raw;
+
+  const normalizedPath = raw.startsWith('/') ? raw : `/${raw}`;
+  return `${apiOrigin}${normalizedPath}`;
 }
 
 /** Usuario de sesión alineado con el resto de la app (id, name, email, role). */
@@ -279,6 +333,33 @@ export async function loginWithPassword(email, password) {
   return { token, user };
 }
 
+/**
+ * POST /logout — invalida sesión en backend (best-effort desde UI).
+ */
+export async function logoutFromApi() {
+  const res = await fetch(`${API_BASE}/logout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({}),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    throw new Error(json?.message || json?.error || `No se pudo cerrar sesión (HTTP ${res.status}).`);
+  }
+
+  return true;
+}
+
 async function apiGet(path) {
   const url = path.startsWith('http') ? path : `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
   try {
@@ -308,7 +389,7 @@ export function normalizeArticle(raw) {
     state: raw.state,
     isActive: raw.state === 1 || raw.isActive !== false,
     category: normalizeCategoryId(raw.category, 'services'),
-    imageUrl: mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null,
+    imageUrl: resolveMediaUrl(mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null),
   };
 }
 
@@ -328,7 +409,7 @@ export function normalizeBusiness(raw) {
     id: raw.id,
     ownerId: raw.owner_id ?? raw.ownerId ?? raw.user_id ?? null,
     name: raw.name ?? raw.nombre ?? '',
-    sector: normalizeCategoryId(raw.sector ?? raw.category, 'services'),
+    sector: normalizeBusinessSector(raw.sector ?? raw.category, 'servicios'),
     description: raw.description ?? '',
     address: raw.address ?? raw.direccion ?? '',
     phone: raw.phone ?? raw.telefono ?? raw.contact_number ?? '',
@@ -339,19 +420,30 @@ export function normalizeBusiness(raw) {
       facebook: raw.facebook ?? raw.socialMedia?.facebook ?? rrss?.facebook ?? '',
       tiktok: raw.tiktok ?? raw.socialMedia?.tiktok ?? rrss?.tiktok ?? '',
     },
-    imageUrl: raw.imageUrl ?? raw.image_url ?? raw.photo ?? raw.logo ?? '',
+    imageUrl: resolveMediaUrl(
+      raw.imageUrl ??
+      raw.image_url ??
+      raw.image ??
+      raw.photo ??
+      raw.logo ??
+      raw.mainImage?.image_url ??
+      raw.mainImage?.imageUrl ??
+      ''
+    ),
     isActive: raw.state === 1 || raw.is_active !== false || raw.isActive !== false,
   };
 }
 
 function buildBusinessRequestData(data = {}, businessId = null) {
+  const sector = normalizeBusinessSector(data?.category ?? data?.sector ?? '', 'servicios');
   return {
     business_id: businessId ?? data?.business_id ?? data?.id ?? null,
     name: data?.name ?? '',
     description: data?.description ?? '',
     contact_number: data?.contact_number ?? data?.phone ?? data?.whatsapp ?? '',
     contact_email: data?.contact_email ?? data?.email ?? '',
-    category: data?.category ?? data?.sector ?? '',
+    category: sector,
+    sector,
     rrss: {
       instagram: data?.socialMedia?.instagram ?? data?.instagram ?? '',
       facebook: data?.socialMedia?.facebook ?? data?.facebook ?? '',
@@ -607,7 +699,62 @@ export const deleteProduct = async (productId) => {
 };
 
 export const updateProductStatus = async (productId, isActive) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  const id = Number(productId);
+  if (!id) {
+    throw new Error('No se recibió un identificador válido para cambiar el estado del producto.');
+  }
+
+  const endpoint = `${API_BASE}${isActive ? '/my-business/products/enable' : '/my-business/products/disable'}`;
+  const payload = {
+    article_id: id,
+    product_id: id,
+    id,
+  };
+
+  const tryPatch = async (headers, body) => {
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers,
+      body,
+    });
+
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    return { res, json, text };
+  };
+
+  let result = await tryPatch(
+    {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    JSON.stringify(payload)
+  );
+
+  if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
+    const formData = new FormData();
+    formData.append('article_id', String(id));
+    formData.append('product_id', String(id));
+    formData.append('id', String(id));
+    result = await tryPatch(getAuthHeaders(), formData);
+  }
+
+  if (!result.res.ok) {
+    throw new Error(
+      result.json?.message ||
+      result.json?.error ||
+      result.json?._error ||
+      `No se pudo ${isActive ? 'activar' : 'desactivar'} el producto (HTTP ${result.res.status}).`
+    );
+  }
+
+  return { success: true };
 };
 
 export const searchProducts = async (query) => {
@@ -927,7 +1074,60 @@ export const addBusiness = async (data) => {
 };
 
 export const updateBusinessStatus = async (businessId, isActive) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  const id = Number(businessId);
+  if (!id) {
+    throw new Error('No se recibió un identificador válido para cambiar el estado del negocio.');
+  }
+
+  const endpoint = `${API_BASE}${isActive ? '/business/admin/enable' : '/business/admin/disable'}`;
+  const payload = {
+    business_id: id,
+    id,
+  };
+
+  const tryPatch = async (headers, body) => {
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers,
+      body,
+    });
+
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    return { res, json, text };
+  };
+
+  let result = await tryPatch(
+    {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    JSON.stringify(payload)
+  );
+
+  if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
+    const formData = new FormData();
+    formData.append('business_id', String(id));
+    formData.append('id', String(id));
+    result = await tryPatch(getAuthHeaders(), formData);
+  }
+
+  if (!result.res.ok) {
+    throw new Error(
+      result.json?.message ||
+      result.json?.error ||
+      result.json?._error ||
+      `No se pudo ${isActive ? 'activar' : 'desactivar'} el negocio (HTTP ${result.res.status}).`
+    );
+  }
+
+  return { success: true };
 };
 
 // ----------------------------------------
