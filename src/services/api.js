@@ -465,8 +465,125 @@ export const createProduct = async (productData) => {
 };
 
 export const updateProduct = async (productId, productData) => {
-  // Simulación:
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true, ...productData }), 500));
+  const id = Number(productId);
+  const name = (productData?.title ?? productData?.name ?? '').trim();
+  const description = productData?.description ?? '';
+  const quantity = String(parseInt(productData?.stock ?? productData?.quantity ?? 0, 10) || 0);
+  const price = String(Number(productData?.price ?? 0) || 0);
+  const category = productData?.category ?? 'general';
+  const imageFile = productData?.images?.find((img) => img?.file instanceof File)?.file ?? null;
+  const currentImageUrl = productData?.imageUrl ?? productData?.images?.[0]?.preview ?? '';
+
+  if (!id) {
+    throw new Error('No se recibió un identificador válido para editar el producto.');
+  }
+  if (!name) {
+    throw new Error('El nombre del producto es obligatorio.');
+  }
+
+  const basePayload = {
+    article_id: id,
+    name,
+    description,
+    quantity,
+    price,
+    category,
+    imageUrl: currentImageUrl || null,
+  };
+
+  const formData = new FormData();
+  Object.entries(basePayload).forEach(([key, value]) => {
+    if (value !== null && value !== undefined) {
+      formData.append(key, String(value));
+    }
+  });
+
+  if (imageFile) {
+    formData.append('image', imageFile);
+  } else if (currentImageUrl) {
+    formData.append('imageUrl', currentImageUrl);
+  }
+
+  const endpoints = [`${API_BASE}/my-business/products/edit`];
+  let res = null;
+  let json = null;
+  let text = '';
+
+  for (const endpoint of endpoints) {
+    res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: {
+        ...getAuthHeaders(),
+      },
+      body: formData,
+    });
+
+    text = await res.text();
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (!res.ok && (res.status === 400 || res.status === 415)) {
+      res = await fetch(endpoint, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify(basePayload),
+      });
+
+      text = await res.text();
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
+    }
+
+    if (res.ok) break;
+    if (res.status !== 404) {
+      throw new Error(json?.message || json?.error || json?._error || `No se pudo editar el producto (HTTP ${res.status}).`);
+    }
+  }
+
+  if (!res || !res.ok) {
+    throw new Error('No se pudo editar el producto. Endpoint no encontrado.');
+  }
+
+  const rows = unwrapResults(json || {});
+  if (rows.length) {
+    const normalized = normalizeArticle(rows[0]);
+    if (normalized) return normalized;
+  }
+
+  const raw = json?.result ?? json?.results ?? json?.data ?? json?.product ?? json;
+  if (Array.isArray(raw) && raw.length > 0) {
+    const normalized = normalizeArticle(raw[0]);
+    if (normalized) return normalized;
+  }
+
+  if (raw && typeof raw === 'object') {
+    const normalized = normalizeArticle(raw);
+    if (normalized) return normalized;
+  }
+
+  return {
+    id,
+    title: name,
+    description,
+    price: Number(price),
+    stock: Number(quantity),
+    category,
+    sellerId: productData?.sellerId,
+    businessId: productData?.businessId ?? null,
+    state: productData?.isActive === false ? 0 : 1,
+    isActive: productData?.isActive !== false,
+    imageUrl: currentImageUrl || null,
+    images: productData?.images ?? [],
+  };
 };
 
 export const deleteProduct = async (productId) => {

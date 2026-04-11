@@ -81,7 +81,6 @@ export const AppProvider = ({ children }) => {
   const addProduct = (productData) => {
     const newProduct = {
       ...productData,
-      id: Date.now(),
       sellerId: currentUser.id,
     };
     setProducts([...products, newProduct]);

@@ -488,31 +488,32 @@ const EntrepreneurDashboard = () => {
   const [showBusinessModal, setShowBusinessModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!currentUser) return;
-      setLoading(true);
-      try {
-        const [businessData, productsData, categoriesData] = await Promise.all([
-          getMyBusiness(),
-          getProductsBySeller(currentUser.id),
-          getCategories(),
-        ]);
-        const hasBusiness = !!(businessData && (businessData.id != null || (businessData.name && businessData.name.trim())));
-        setBusiness(hasBusiness ? businessData : null);
-        if (!hasBusiness) {
-          setShowBusinessModal(true);
-          setActiveTab('business');
-        }
-        setProducts(productsData.map((p) => ({ ...p, isActive: p.isActive !== false })));
-        setCategories(categoriesData);
-      } catch (error) {
-        console.error('Error cargando datos del emprendedor:', error);
-      } finally {
-        setLoading(false);
+  const loadDashboardData = async () => {
+    if (!currentUser) return;
+    setLoading(true);
+    try {
+      const [businessData, productsData, categoriesData] = await Promise.all([
+        getMyBusiness(),
+        getProductsBySeller(currentUser.id),
+        getCategories(),
+      ]);
+      const hasBusiness = !!(businessData && (businessData.id != null || (businessData.name && businessData.name.trim())));
+      setBusiness(hasBusiness ? businessData : null);
+      if (!hasBusiness) {
+        setShowBusinessModal(true);
+        setActiveTab('business');
       }
-    };
-    fetchData();
+      setProducts(productsData.map((p) => ({ ...p, isActive: p.isActive !== false })));
+      setCategories(categoriesData);
+    } catch (error) {
+      console.error('Error cargando datos del emprendedor:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboardData();
   }, [currentUser]);
 
   // ---- PRODUCT HANDLERS ----
@@ -531,12 +532,19 @@ const EntrepreneurDashboard = () => {
 
     try {
       if (editingProduct) {
-        await updateProduct(editingProduct.id, productToSave);
-        setProducts((prev) => prev.map((p) => p.id === editingProduct.id ? { ...p, ...productToSave } : p));
+        await updateProduct(editingProduct.id, {
+          ...productToSave,
+          sellerId: currentUser.id,
+          businessId: editingProduct.businessId,
+          isActive: editingProduct.isActive,
+          images: formData.images,
+        });
+
+        await loadDashboardData();
         addToast('Producto actualizado correctamente.', 'success');
       } else {
-        const newProduct = await createProduct({ ...productToSave, sellerId: currentUser.id, isActive: true });
-        setProducts((prev) => [...prev, newProduct]);
+        await createProduct({ ...productToSave, sellerId: currentUser.id, isActive: true });
+        await loadDashboardData();
         addToast('Producto creado correctamente.', 'success');
       }
 
