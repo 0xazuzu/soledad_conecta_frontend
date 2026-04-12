@@ -99,8 +99,9 @@ const Login = () => {
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className="login-field-wrap">
-            <label className="login-label">Correo electrónico</label>
+            <label className="login-label" htmlFor="login-email">Correo electrónico</label>
             <input
+              id="login-email"
               type="email"
               name="email"
               autoComplete="email"
@@ -108,13 +109,19 @@ const Login = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="tu@correo.com"
+              required
+              autoFocus
+              disabled={submitting}
+              aria-invalid={fieldError ? 'true' : 'false'}
+              aria-describedby={fieldError ? 'login-error-msg' : undefined}
             />
           </div>
 
           <div className="login-field-wrap">
-            <label className="login-label">Contraseña</label>
+            <label className="login-label" htmlFor="login-password">Contraseña</label>
             <div className="password-input-wrapper">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 name="password"
                 autoComplete="current-password"
@@ -122,12 +129,17 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
+                required
+                disabled={submitting}
+                aria-invalid={fieldError ? 'true' : 'false'}
+                aria-describedby={fieldError ? 'login-error-msg' : undefined}
               />
               <button
                 type="button"
                 className="password-toggle-btn"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                disabled={submitting}
               >
                 {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
@@ -135,7 +147,7 @@ const Login = () => {
           </div>
 
           {fieldError ? (
-            <p className="login-error" role="alert">
+            <p id="login-error-msg" className="login-error" role="alert" aria-live="polite">
               <AlertCircle size={16} /> {fieldError}
             </p>
           ) : null}

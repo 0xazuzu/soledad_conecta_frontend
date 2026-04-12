@@ -4,6 +4,7 @@ import {
   getBusinessById,
   getProductsByBusiness,
   getReviewsByBusiness,
+  formatCOP,
 } from '../services/api';
 import Button from '../components/UI/Button';
 import {
@@ -80,19 +81,40 @@ const BusinessProfile = () => {
         negocio_nombre: business.name,
       });
     }
-  }, [business?.id]);
+  }, [business?.id, business?.name]);
 
   // Rating promedio
   const avgRating = reviews.length > 0
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : null;
 
-  const handleWhatsApp = () => {
-    if (!business?.whatsapp) return;
+  const getWhatsAppLink = () => {
+    if (!business?.whatsapp) return null;
     const phone = business.whatsapp.replace(/\D/g, '');
+    if (!phone) return null;
     const text = encodeURIComponent(`Hola, vi su negocio "${business.name}" en la Vitrina Empresarial y me gustaría más información.`);
-    window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
+    return `https://wa.me/${phone}?text=${text}`;
   };
+
+  const getSocialLink = (platform, value) => {
+    if (!value) return null;
+    const raw = String(value).trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return raw;
+
+    const username = raw.replace(/^@/, '').replace(/\s+/g, '');
+    if (!username) return null;
+
+    if (platform === 'instagram') return `https://instagram.com/${username}`;
+    if (platform === 'facebook') return `https://facebook.com/${username}`;
+    if (platform === 'tiktok') return `https://www.tiktok.com/@${username}`;
+    return null;
+  };
+
+  const whatsappLink = getWhatsAppLink();
+  const instagramLink = getSocialLink('instagram', business?.socialMedia?.instagram);
+  const facebookLink = getSocialLink('facebook', business?.socialMedia?.facebook);
+  const tiktokLink = getSocialLink('tiktok', business?.socialMedia?.tiktok);
 
   // Loading
   if (loading) {
@@ -182,15 +204,15 @@ const BusinessProfile = () => {
               {business.phone && (
                 <div className="biz-contact-item">
                   <div className="biz-contact-icon"><Phone size={16} /></div>
-                  <span>{business.phone}</span>
+                  <a href={`tel:${business.phone.replace(/\s+/g, '')}`}>{business.phone}</a>
                 </div>
               )}
-              {business.whatsapp && (
+              {whatsappLink && (
                 <div className="biz-contact-item">
                   <div className="biz-contact-icon" style={{ background: 'rgba(37, 211, 102, 0.1)', color: '#25D366' }}>
                     <MessageCircle size={16} />
                   </div>
-                  <a href="#" onClick={(e) => { e.preventDefault(); handleWhatsApp(); }}>
+                  <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
                     WhatsApp
                   </a>
                 </div>
@@ -209,20 +231,35 @@ const BusinessProfile = () => {
             <div className="biz-sidebar-card">
               <h3 className="biz-sidebar-title">Redes Sociales</h3>
               <div className="biz-social-list">
-                {business.socialMedia.instagram && (
-                  <div className="biz-social-link">
+                {business.socialMedia.instagram && instagramLink && (
+                  <a
+                    className="biz-social-link"
+                    href={instagramLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <Instagram size={18} /> {business.socialMedia.instagram}
-                  </div>
+                  </a>
                 )}
-                {business.socialMedia.facebook && (
-                  <div className="biz-social-link">
+                {business.socialMedia.facebook && facebookLink && (
+                  <a
+                    className="biz-social-link"
+                    href={facebookLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <Facebook size={18} /> {business.socialMedia.facebook}
-                  </div>
+                  </a>
                 )}
-                {business.socialMedia.tiktok && (
-                  <div className="biz-social-link">
+                {business.socialMedia.tiktok && tiktokLink && (
+                  <a
+                    className="biz-social-link"
+                    href={tiktokLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     <TrendingUp size={18} /> {business.socialMedia.tiktok}
-                  </div>
+                  </a>
                 )}
               </div>
             </div>
@@ -254,7 +291,7 @@ const BusinessProfile = () => {
                     <p className="biz-product-desc">{product.description}</p>
                     <div className="biz-product-bottom">
                       <span className="biz-product-price">
-                        ${product.price.toLocaleString('es-CO', { minimumFractionDigits: 2 })}
+                        {formatCOP(product.price)}
                       </span>
                       <span className={`biz-product-stock-tag ${product.stock > 0 ? 'available' : 'out'}`}>
                         {product.stock > 0 ? 'Disponible' : 'Agotado'}

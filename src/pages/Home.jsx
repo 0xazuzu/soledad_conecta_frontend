@@ -139,10 +139,10 @@ const Home = () => {
 
 
       <div className="container" style={{ marginTop: '2rem' }}>
-        {/* Horizontal Product Strip: Podria Gustarte */}
+          {/* Horizontal Product Strip: Podría gustarte */}
         <section className="home-horizontal-section" aria-label="Productos recomendados">
           <div className="section-header">
-             <h2>Podria Gustarte</h2>
+             <h2>Podría gustarte</h2>
           </div>
           <div className="horizontal-scroll-container">
             {products.slice(0, 10).map(product => (

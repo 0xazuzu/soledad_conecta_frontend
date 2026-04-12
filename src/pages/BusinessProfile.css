@@ -29,6 +29,12 @@
   100% { background-position: 0% 50%; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .biz-hero-banner {
+    animation: none;
+  }
+}
+
 .biz-hero-content {
   padding: 0 2rem 2.5rem;
   display: flex;
@@ -206,6 +212,7 @@
   font-weight: 500;
   padding: 0.4rem 0;
   transition: color 0.2s;
+  text-decoration: none;
 }
 
 .biz-social-link:hover {
@@ -214,6 +221,10 @@
 
 .biz-social-link svg {
   color: var(--accent-color);
+}
+
+.biz-social-link:focus-visible {
+  border-radius: var(--radius-sm);
 }
 
 /* --- Main Content (Products) --- */

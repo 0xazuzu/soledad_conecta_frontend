@@ -515,6 +515,39 @@ export const getProductsBySeller = async (sellerId) => {
   return getProductsByBusiness(business.id);
 };
 
+export const getProductById = async (productId) => {
+  const id = parseInt(productId, 10);
+  if (!id) return null;
+
+  const endpoints = [
+    `/article/${id}`,
+    `/articles/${id}`,
+    `/product/${id}`,
+    `/products/${id}`,
+  ];
+
+  for (const endpoint of endpoints) {
+    const json = await apiGet(endpoint);
+    if (!json) continue;
+
+    const raw = json?.result ?? json?.results ?? json?.data ?? json?.product ?? json?.article ?? json;
+    if (Array.isArray(raw) && raw.length > 0) {
+      const normalized = normalizeArticle(raw[0]);
+      if (normalized && parseInt(normalized.id, 10) === id) return normalized;
+      if (normalized) return normalized;
+    }
+
+    if (raw && typeof raw === 'object') {
+      const normalized = normalizeArticle(raw);
+      if (normalized && parseInt(normalized.id, 10) === id) return normalized;
+      if (normalized) return normalized;
+    }
+  }
+
+  const all = await getProducts();
+  return all.find((product) => parseInt(product.id, 10) === id) || null;
+};
+
 export const createProduct = async (productData) => {
   const name = (productData?.title ?? productData?.name ?? '').trim();
   const description = productData?.description ?? '';

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, ShoppingBag, Store, ArrowRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -11,6 +11,8 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
   const [viewAllPressed, setViewAllPressed] = useState(false);
   const dropdownRef = useRef(null);
   const viewAllTimerRef = useRef(null);
+  const inputId = useId();
+  const dropdownId = `${inputId}-results`;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -56,7 +58,20 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, isLocalSearch]);
+
+  useEffect(() => {
+    if (!showDropdown) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setShowDropdown(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showDropdown]);
 
   const handleResultClick = (path) => {
     setShowDropdown(false);
@@ -84,10 +99,16 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
           <Search size={18} style={{ position: 'absolute', left: '12px', color: 'var(--text-secondary)' }} />
           <input 
+            id={inputId}
             type="text" 
             placeholder={placeholder}
             value={value}
             onChange={onChange}
+            aria-label={placeholder}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showDropdown}
+            aria-controls={dropdownId}
             autoComplete="off"
             style={{
               width: '100%',
@@ -120,7 +141,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
       )}
 
       {!isLocalSearch && showDropdown && (value.trim().length >= 2) && (
-        <div className="search-dropdown glass-panel" style={{
+        <div id={dropdownId} role="listbox" className="search-dropdown glass-panel" style={{
           position: 'absolute',
           top: 'calc(100% + 8px)',
           left: 0,
@@ -140,9 +161,10 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                 <div className="search-section">
                   <div className="search-section-title" style={{ padding: '0.75rem', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Emprendimientos</div>
                   {results.businesses.map(biz => (
-                    <div 
+                    <button
+                      type="button"
                       key={biz.id} 
-                      className="search-item" 
+                      className="search-item search-item-button"
                       onClick={() => handleResultClick(`/business/${biz.id}`)}
                       style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
                     >
@@ -151,7 +173,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                         <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{biz.name}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{biz.sector}</div>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -160,9 +182,10 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                 <div className="search-section">
                   <div className="search-section-title" style={{ padding: '0.75rem', fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase', borderTop: '1px solid var(--border-color)' }}>Productos</div>
                   {results.products.map(prod => (
-                    <div 
+                    <button
+                      type="button"
                       key={prod.id} 
-                      className="search-item" 
+                      className="search-item search-item-button"
                       onClick={() => handleResultClick(`/product/${prod.id}`)}
                       style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
                     >
@@ -171,7 +194,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                         <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{prod.title}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 600 }}>{formatCOP(prod.price)}</div>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -208,6 +231,8 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
           z-index: 1000 !important;
         }
         .search-item:hover { background-color: var(--bg-color) !important; }
+        .search-item-button { width: 100%; border: none; background: transparent; color: inherit; text-align: left; font-family: inherit; }
+        .search-item-button:focus-visible { outline-offset: -1px; }
         .search-view-all:hover { background-color: color-mix(in srgb, var(--accent-yellow-soft) 36%, transparent) !important; }
         .search-view-all.pressed { background-color: color-mix(in srgb, var(--accent-yellow-soft) 62%, transparent) !important; transform: translateY(1px); color: var(--text-primary) !important; }
         .animate-spin { animation: spin 1s linear infinite; }

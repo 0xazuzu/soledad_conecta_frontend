@@ -50,6 +50,19 @@ const Navbar = () => {
   }, [mobileMenuOpen]);
 
   useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+
+    const handleKeydown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeydown);
+    return () => document.removeEventListener('keydown', handleKeydown);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     const handleOutsideClick = (event) => {
       if (!event.target.closest('.role-switcher-dropdown')) {
         setUserMenuOpen(false);
@@ -88,6 +101,7 @@ const Navbar = () => {
           aria-hidden="true"
         />
         <nav 
+          id="navbar-mobile-menu"
           className={`nav-mobile-menu ${mobileMenuOpen ? 'open' : ''}`} 
           aria-label="Menú móvil"
           role="dialog"
@@ -400,6 +414,7 @@ const Navbar = () => {
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Abrir menú"
             aria-expanded={mobileMenuOpen}
+            aria-controls="navbar-mobile-menu"
           >
             <Menu size={24} />
           </button>

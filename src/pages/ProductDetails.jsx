@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
-import { getReviewsByProduct, addReview, getBusinessById, formatCOP } from '../services/api';
+import { getReviewsByProduct, addReview, getBusinessById, getProductById, formatCOP } from '../services/api';
 import Button from '../components/UI/Button';
 import {
   ShieldCheck, ArrowLeft, Heart, ShoppingBag, Truck, Zap,
@@ -185,8 +185,35 @@ const ProductDetails = () => {
   const { id } = useParams();
   const { products, users, productsLoading } = useAppContext();
   const [businessContact, setBusinessContact] = useState(null);
+  const [detailProduct, setDetailProduct] = useState(null);
 
-  const product = products.find(p => p.id === parseInt(id, 10));
+  const product = detailProduct || products.find(p => parseInt(p.id, 10) === parseInt(id, 10));
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (productsLoading) return undefined;
+
+    if (product) {
+      setDetailProduct(product);
+      return undefined;
+    }
+
+    (async () => {
+      try {
+        const loadedProduct = await getProductById(id);
+        if (!cancelled) {
+          setDetailProduct(loadedProduct);
+        }
+      } catch (error) {
+        console.error('Error cargando producto por id:', error);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, product, productsLoading]);
 
   useEffect(() => {
     if (product) {
@@ -237,6 +264,7 @@ const ProductDetails = () => {
   const seller = businessContact
     ? { name: businessContact.name, phone: businessContact.phone }
     : (sellerFromUser || { name: 'Vendedor Desconocido', phone: '' });
+  const businessLink = product.businessId ? `/business/${product.businessId}` : null;
   const soldCount = (product.id * 7) % 500;
 
   const handleWhatsApp = () => {
@@ -270,7 +298,11 @@ const ProductDetails = () => {
 
           <div className="pd-seller-row">
             <span className="pd-seller-label">Vendido por:</span>
-            <span className="pd-seller-name">{seller.name}</span>
+            {businessLink ? (
+              <Link to={businessLink} className="pd-seller-name">{seller.name}</Link>
+            ) : (
+              <span className="pd-seller-name">{seller.name}</span>
+            )}
           </div>
 
           {/* Price */}
