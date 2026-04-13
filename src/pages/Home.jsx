@@ -21,7 +21,9 @@ import {
   Tag,
   TrendingUp,
   History,
-  Heart
+  Heart,
+  AlertTriangle,
+  RefreshCcw
 } from 'lucide-react';
 import Skeleton, { ProductCardSkeleton, ProductScrollSkeleton } from '../components/UI/Skeleton';
 import './Home.css';
@@ -36,7 +38,7 @@ const iconMap = {
 };
 
 const Home = () => {
-  const { products, categories, productsLoading } = useAppContext();
+  const { products, categories, productsLoading, productsError, refreshProducts } = useAppContext();
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -92,6 +94,8 @@ const Home = () => {
     );
   }
 
+  const isCatalogEmpty = !productsError && products.length === 0;
+
   return (
     <div className="home-page-wrapper">
       <Modal
@@ -139,6 +143,38 @@ const Home = () => {
 
 
       <div className="container" style={{ marginTop: '2rem' }}>
+          {productsError ? (
+            <section className="home-state-card home-state-error" aria-live="polite">
+              <div className="home-state-icon">
+                <AlertTriangle size={36} />
+              </div>
+              <div className="home-state-content">
+                <h2>No pudimos conectar con el catálogo</h2>
+                <p>
+                  Estamos teniendo un problema temporal al obtener los productos. Puedes intentar de nuevo ahora.
+                </p>
+                <Button variant="accent" onClick={refreshProducts}>
+                  <RefreshCcw size={16} /> Reintentar carga
+                </Button>
+              </div>
+            </section>
+          ) : isCatalogEmpty ? (
+            <section className="home-state-card home-state-empty" aria-live="polite">
+              <div className="home-state-icon">
+                <ShoppingBag size={36} />
+              </div>
+              <div className="home-state-content">
+                <h2>Aun no hay productos publicados</h2>
+                <p>
+                  Estamos preparando nuevas ofertas de emprendedores locales. Mientras tanto, puedes explorar el directorio.
+                </p>
+                <Link to="/emprendimientos" className="home-state-link">
+                  Ver emprendimientos <ChevronRight size={16} />
+                </Link>
+              </div>
+            </section>
+          ) : (
+          <>
           {/* Horizontal Product Strip: Podría gustarte */}
         <section className="home-horizontal-section" aria-label="Productos recomendados">
           <div className="section-header">
@@ -185,7 +221,7 @@ const Home = () => {
                       <h3 className="home-product-title">{product.title}</h3>
                       <p className="home-product-desc">{product.description}</p>
                       <Link 
-                        to={`/product/${product.id}`} 
+                        to={`/producto/${product.id}`} 
                         className="home-product-link"
                         aria-label={`Ver detalles de ${product.title}`}
                       >
@@ -198,7 +234,7 @@ const Home = () => {
               <div className="home-view-all-footer">
                 <Button 
                   variant="outline" 
-                  onClick={() => navigate('/search')}
+                  onClick={() => navigate('/buscar')}
                   style={{ marginTop: '2rem', padding: '1rem 3rem' }}
                 >
                   Ver Catálogo Completo <ArrowRight size={18} />
@@ -206,6 +242,8 @@ const Home = () => {
               </div>
             </div>
         )}
+          </>
+          )}
       </div>
     </div>
   );

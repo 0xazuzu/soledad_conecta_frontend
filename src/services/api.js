@@ -1,25 +1,15 @@
 // Capa de servicios: datos desde la API (rutas relativas al base, ej. /login → {API_BASE}/login).
 
-import { mockUsers, mockCategories, mockMetrics, mockReviews, mockPqrs } from '../data/mockData';
-
-/**
- * Base por defecto same-origin para evitar CORS en navegador.
- * En dev/preview Vite hace proxy; en producción se espera rewrite/proxy del host.
- */
-const DEFAULT_API_BASE = 'https://soledad-back.azuzu.dev/api';
-
-/**
- * - Sin `VITE_API_URL`: usa `/api` en cualquier modo (evita CORS cuando existe proxy/rewrite).
- * - Opcional: `VITE_API_URL` (sin slash final), p. ej. URL absoluta de otra API.
- * - Si `VITE_API_URL` es URL absoluta, el backend debe habilitar CORS para el origen del front.
- */
-const API_BASE = (() => {
-  const fromEnv = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
-  if (fromEnv) return fromEnv;
-  return DEFAULT_API_BASE;
-})();
-
-const AUTH_STORAGE_KEY = 'soledad-conecta-auth';
+import { mockCategories, mockReviews, mockPqrs } from '../data/mockData';
+import { ENDPOINTS } from '../config/endpoints';
+import {
+  API_BASE,
+  AUTH_STORAGE_KEY,
+} from '../config/api.config';
+import { 
+  normalizeCategoryId, 
+  normalizeBusinessSector,
+} from '../config/normalizers';
 
 /** JWT payload (sin verificar firma; solo datos de sesión para la UI). */
 function decodeJwtPayload(token) {
@@ -42,67 +32,7 @@ function mapApiRole(role) {
   return 'comerciante';
 }
 
-const CATEGORY_ALIASES = {
-  fashion: 'fashion',
-  moda: 'fashion',
-  'health-beauty': 'health-beauty',
-  salud: 'health-beauty',
-  belleza: 'health-beauty',
-  'salud y belleza': 'health-beauty',
-  food: 'food',
-  alimentos: 'food',
-  comida: 'food',
-  services: 'services',
-  servicio: 'services',
-  servicios: 'services',
-  home: 'home',
-  hogar: 'home',
-  restaurants: 'restaurants',
-  restaurante: 'restaurants',
-  restaurantes: 'restaurants',
-};
-
-const BUSINESS_SECTOR_ALIASES = {
-  fashion: 'moda',
-  moda: 'moda',
-  'health-beauty': 'salud y belleza',
-  salud: 'salud y belleza',
-  belleza: 'salud y belleza',
-  'salud-belleza': 'salud y belleza',
-  'salud y belleza': 'salud y belleza',
-  food: 'alimentos',
-  alimentos: 'alimentos',
-  comida: 'alimentos',
-  services: 'servicios',
-  servicio: 'servicios',
-  servicios: 'servicios',
-  home: 'hogar',
-  hogar: 'hogar',
-  restaurants: 'restaurantes',
-  restaurante: 'restaurantes',
-  restaurantes: 'restaurantes',
-};
-
-function normalizeCategoryId(value, fallback = 'services') {
-  if (value == null) return fallback;
-  const key = String(value)
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-  return CATEGORY_ALIASES[key] || CATEGORY_ALIASES[key.replace(/_/g, '-')] || key || fallback;
-}
-
-function normalizeBusinessSector(value, fallback = 'servicios') {
-  if (value == null) return fallback;
-  const key = String(value)
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/_/g, '-');
-  return BUSINESS_SECTOR_ALIASES[key] || key || fallback;
-}
+// *** Constantes y funciones de normalización importadas desde config/normalizers.js ***
 
 function resolveMediaUrl(value) {
   const raw = String(value || '').trim();
@@ -296,7 +226,7 @@ function loginErrorFromResponse(json, status) {
  * Guarda sesión en localStorage y devuelve { token, user }.
  */
 export async function loginWithPassword(email, password) {
-  const url = `${API_BASE}/login`;
+  const url = `${API_BASE}${ENDPOINTS.auth.login}`;
   if (import.meta.env.DEV) {
     console.info(
       '[api] POST',
@@ -337,11 +267,16 @@ export async function loginWithPassword(email, password) {
  * POST /logout — invalida sesión en backend (best-effort desde UI).
  */
 export async function logoutFromApi() {
-  const res = await fetch(`${API_BASE}/logout`, {
+  const token = getAuthToken();
+  if (!token) {
+    return true;
+  }
+
+  const res = await fetch(`${API_BASE}${ENDPOINTS.auth.logout}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...getAuthHeaders(),
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({}),
   });
@@ -378,8 +313,19 @@ export function normalizeArticle(raw) {
   if (!raw) return null;
   const businessId = raw.business_id ?? raw.businessId;
   const mainImageUrl = raw.mainImage?.image_url ?? raw.mainImage?.imageUrl ?? null;
+  const hiddenByAdmin =
+    raw.hidden_by_admin === true ||
+    raw.hiddenByAdmin === true ||
+    raw.admin_hidden === true ||
+    raw.visibility_source === 'admin' ||
+    raw.hidden_by === 'admin';
+  const visibilitySource = hiddenByAdmin
+    ? 'admin'
+    : (raw.visibility_source ?? raw.hidden_by ?? null);
   return {
     id: raw.id,
+    hiddenByAdmin,
+    visibilitySource,
     title: raw.name ?? raw.title ?? '',
     description: raw.description ?? '',
     price: Number(raw.price),
@@ -389,8 +335,85 @@ export function normalizeArticle(raw) {
     state: raw.state,
     isActive: raw.state === 1 || raw.isActive !== false,
     category: normalizeCategoryId(raw.category, 'services'),
+    views: Number(raw.views ?? raw.view_count ?? raw.viewCount ?? raw.visits ?? 0) || 0,
     imageUrl: resolveMediaUrl(mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null),
   };
+}
+
+function defaultDailyVisitors() {
+  return [
+    { day: 'Lun', count: 0 },
+    { day: 'Mar', count: 0 },
+    { day: 'Mie', count: 0 },
+    { day: 'Jue', count: 0 },
+    { day: 'Vie', count: 0 },
+    { day: 'Sab', count: 0 },
+    { day: 'Dom', count: 0 },
+  ];
+}
+
+function defaultMonthlyVisitors() {
+  return [
+    { month: 'Ene', count: 0 },
+    { month: 'Feb', count: 0 },
+    { month: 'Mar', count: 0 },
+    { month: 'Abr', count: 0 },
+    { month: 'May', count: 0 },
+    { month: 'Jun', count: 0 },
+  ];
+}
+
+function formatDurationFromSeconds(totalSeconds) {
+  const seconds = Math.max(0, Number(totalSeconds) || 0);
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  if (mins <= 0) return `${secs}s`;
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+}
+
+function normalizeAnalyticsSummary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const daily = Array.isArray(raw.dailyVisitors)
+    ? raw.dailyVisitors.map((d) => ({
+      day: String(d.day ?? d.label ?? ''),
+      count: Number(d.count ?? d.value ?? 0) || 0,
+    })).filter((d) => d.day)
+    : [];
+
+  const monthly = Array.isArray(raw.monthlyVisitors)
+    ? raw.monthlyVisitors.map((m) => ({
+      month: String(m.month ?? m.label ?? ''),
+      count: Number(m.count ?? m.value ?? 0) || 0,
+    })).filter((m) => m.month)
+    : [];
+
+  return {
+    visitors: {
+      total: Number(raw.totalVisitors ?? raw.visitors?.total ?? 0) || 0,
+      today: Number(raw.todayVisitors ?? raw.visitors?.today ?? 0) || 0,
+      thisWeek: Number(raw.weekVisitors ?? raw.visitors?.thisWeek ?? 0) || 0,
+      thisMonth: Number(raw.monthVisitors ?? raw.visitors?.thisMonth ?? 0) || 0,
+      daily: daily.length ? daily : defaultDailyVisitors(),
+    },
+    monthlyVisitors: monthly.length ? monthly : defaultMonthlyVisitors(),
+    avgTimeSeconds: Number(raw.avgTimeSeconds ?? raw.avgSessionDuration ?? 0) || 0,
+  };
+}
+
+async function getAnalyticsSummary() {
+  const candidates = ['/admin/metrics', '/metrics', '/analytics/summary'];
+
+  for (const path of candidates) {
+    const json = await apiGet(path);
+    if (!json) continue;
+
+    const raw = json?.result ?? json?.results ?? json?.data ?? json;
+    const normalized = normalizeAnalyticsSummary(Array.isArray(raw) ? raw[0] : raw);
+    if (normalized) return normalized;
+  }
+
+  return null;
 }
 
 export function normalizeBusiness(raw) {
@@ -461,91 +484,64 @@ function isBusinessPayload(raw) {
   return hasId || hasName || hasCategory || hasContact;
 }
 
-async function fetchArticleRows() {
-  const json = await apiGet('/articles');
+async function fetchArticleRows(includeInactive = false) {
+  const json = await apiGet(ENDPOINTS.articles.list);
   if (json == null) return [];
   const rows = unwrapResults(json);
-  return rows.filter((a) => a.state === 1 && Number(a.quantity) > 0);
-}
-
-async function synthesizeBusinessesFromArticles() {
-  const json = await apiGet('/articles');
-  const articles = unwrapResults(json || {});
-  const ids = [...new Set(articles.map((a) => a.business_id).filter(Boolean))];
-  return ids.map((id) => ({
-    id,
-    ownerId: null,
-    name: articles.find(a => a.business_id === id)?.business_name ?? `Emprendimiento #${id}`,
-    sector: normalizeCategoryId(articles.find(a => a.business_id === id)?.category, 'services'),
-    description: 'Un emprendimiento destacado en la Vitrina de Soledad.',
-    address: 'Soledad, Atlántico',
-    phone: '',
-    whatsapp: '',
-    email: '',
-    socialMedia: { instagram: '', facebook: '', tiktok: '' },
-    imageUrl: '',
-    isActive: true,
-  }));
+  return rows.filter((a) => includeInactive || (a.state === 1 && Number(a.quantity) > 0));
 }
 
 // ----------------------------------------
 // PRODUCTOS / ARTÍCULOS
 // ----------------------------------------
 
-export const getProducts = async () => {
-  const rows = await fetchArticleRows();
+export const getProducts = async (options = {}) => {
+  const rows = await fetchArticleRows(options.includeInactive === true);
   return rows.map(normalizeArticle).filter(Boolean);
 };
 
-export const getProductsByBusiness = async (businessId) => {
+export const getProductsByBusiness = async (businessId, options = {}) => {
   const id = parseInt(businessId, 10);
-  const json = await apiGet(`/business/${id}/products`);
+  if (options.includeInactive === true) {
+    const allProducts = await getProducts({ includeInactive: true });
+    return allProducts.filter((product) => product.businessId === id);
+  }
+
+  const json = await apiGet(ENDPOINTS.businesses.products(id));
   if (json) {
-    const rows = unwrapResults(json).filter((a) => a.state === 1 && Number(a.quantity) > 0);
+    const rows = unwrapResults(json).filter((a) => options.includeInactive === true || (a.state === 1 && Number(a.quantity) > 0));
     const mapped = rows.map(normalizeArticle).filter(Boolean);
     if (mapped.length) return mapped;
   }
-  const all = await getProducts();
+  const all = await getProducts({ includeInactive: options.includeInactive === true });
   return all.filter((p) => p.businessId === id);
-};
-
-export const getProductsBySeller = async (sellerId) => {
-  const business = await getBusinessByOwner(sellerId);
-  if (!business) return [];
-  return getProductsByBusiness(business.id);
 };
 
 export const getProductById = async (productId) => {
   const id = parseInt(productId, 10);
   if (!id) return null;
 
-  const endpoints = [
-    `/article/${id}`,
-    `/articles/${id}`,
-    `/product/${id}`,
-    `/products/${id}`,
-  ];
-
-  for (const endpoint of endpoints) {
-    const json = await apiGet(endpoint);
+  const directCandidates = ENDPOINTS.articles.byIdCandidates(id);
+  for (const path of directCandidates) {
+    const json = await apiGet(path);
     if (!json) continue;
 
-    const raw = json?.result ?? json?.results ?? json?.data ?? json?.product ?? json?.article ?? json;
-    if (Array.isArray(raw) && raw.length > 0) {
-      const normalized = normalizeArticle(raw[0]);
-      if (normalized && parseInt(normalized.id, 10) === id) return normalized;
-      if (normalized) return normalized;
-    }
-
-    if (raw && typeof raw === 'object') {
-      const normalized = normalizeArticle(raw);
-      if (normalized && parseInt(normalized.id, 10) === id) return normalized;
-      if (normalized) return normalized;
+    const raw = json.result ?? json.results ?? json.data ?? json.article ?? json.product ?? json;
+    const candidate = Array.isArray(raw) ? raw[0] : raw;
+    const normalized = normalizeArticle(candidate);
+    if (normalized && Number(normalized.id) === id) {
+      return normalized;
     }
   }
 
-  const all = await getProducts();
-  return all.find((product) => parseInt(product.id, 10) === id) || null;
+  const all = await getProducts({ includeInactive: true });
+  return all.find((product) => Number(product.id) === id) || null;
+};
+
+export const getProductsBySeller = async (sellerId) => {
+  const business = await getBusinessByOwner(sellerId);
+  if (!business) return [];
+  return getProductsByBusiness(business.id, { includeInactive: true });
 };
 
 export const createProduct = async (productData) => {
@@ -569,7 +565,7 @@ export const createProduct = async (productData) => {
   formData.append('price', price);
   formData.append('image', imageFile);
 
-  const res = await fetch(`${API_BASE}/my-business/products/create`, {
+  const res = await fetch(`${API_BASE}${ENDPOINTS.products.myCreate}`, {
     method: 'POST',
     headers: {
       ...getAuthHeaders(),
@@ -645,7 +641,7 @@ export const updateProduct = async (productId, productData) => {
     formData.append('imageUrl', currentImageUrl);
   }
 
-  const endpoints = [`${API_BASE}/my-business/products/edit`];
+  const endpoints = [`${API_BASE}${ENDPOINTS.products.myEdit}`];
   let res = null;
   let json = null;
   let text = '';
@@ -737,7 +733,66 @@ export const updateProductStatus = async (productId, isActive) => {
     throw new Error('No se recibió un identificador válido para cambiar el estado del producto.');
   }
 
-  const endpoint = `${API_BASE}${isActive ? '/my-business/products/enable' : '/my-business/products/disable'}`;
+  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.products.myEnable : ENDPOINTS.products.myDisable}`;
+  const payload = {
+    article_id: id,
+    product_id: id,
+    id,
+  };
+
+  const tryPatch = async (headers, body) => {
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers,
+      body,
+    });
+
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    return { res, json, text };
+  };
+
+  let result = await tryPatch(
+    {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    JSON.stringify(payload)
+  );
+
+  if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
+    const formData = new FormData();
+    formData.append('article_id', String(id));
+    formData.append('product_id', String(id));
+    formData.append('id', String(id));
+    result = await tryPatch(getAuthHeaders(), formData);
+  }
+
+  if (!result.res.ok) {
+    throw new Error(
+      result.json?.message ||
+      result.json?.error ||
+      result.json?._error ||
+      `No se pudo ${isActive ? 'activar' : 'desactivar'} el producto (HTTP ${result.res.status}).`
+    );
+  }
+
+  return { success: true };
+};
+
+export const updateAdminProductStatus = async (productId, isActive) => {
+  const id = Number(productId);
+  if (!id) {
+    throw new Error('No se recibió un identificador válido para cambiar el estado del producto.');
+  }
+
+  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.products.adminEnable : ENDPOINTS.products.adminDisable}`;
   const payload = {
     article_id: id,
     product_id: id,
@@ -821,7 +876,7 @@ export const searchBusinesses = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
-  const res = await fetch(`${API_BASE}/admin/user-list`, {
+  const res = await fetch(`${API_BASE}${ENDPOINTS.users.list}`, {
     headers: getAuthHeaders(),
   });
 
@@ -863,11 +918,37 @@ export const getUsers = async () => {
 };
 
 export const updateUser = async (userId, data) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  const res = await fetch(`${API_BASE}${ENDPOINTS.users.update}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ id: userId, ...data }),
+  });
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(json?.message || json?.error || `No se pudo actualizar el usuario (HTTP ${res.status}).`);
+  }
+
+  return {
+    success: true,
+    message: json?.message || 'Usuario actualizado correctamente.',
+    user: json?.user ?? json?.data ?? json?.result ?? { id: userId, ...data },
+  };
 };
 
 export const deleteUser = async (userId) => {
-  return new Promise((resolve) => setTimeout(() => resolve({ success: true }), 300));
+  await updateUser(userId, { state: 0 });
+  return { success: true };
 };
 
 // ----------------------------------------
@@ -875,18 +956,18 @@ export const deleteUser = async (userId) => {
 // ----------------------------------------
 
 export const getBusinesses = async () => {
-  for (const path of ['/businesses']) {
+  for (const path of [ENDPOINTS.businesses.list]) {
     const json = await apiGet(path);
     if (json) {
       const rows = unwrapResults(json);
       if (rows.length) return rows.map(normalizeBusiness).filter(Boolean);
     }
   }
-  return synthesizeBusinessesFromArticles();
+  return [];
 };
 
 export const getMyBusiness = async () => {
-  const res = await fetch(`${API_BASE}/my-business/`, {
+  const res = await fetch(`${API_BASE}${ENDPOINTS.businesses.my}`, {
     headers: getAuthHeaders(),
   });
 
@@ -959,7 +1040,7 @@ export const createMyBusiness = async (data) => {
     state: 1,
   };
 
-  const endpoints = [`${API_BASE}/my-business/create`];
+  const endpoints = [`${API_BASE}${ENDPOINTS.businesses.myCreate}`];
   let res = null;
   let json = null;
   let text = '';
@@ -1039,7 +1120,7 @@ export const getBusinessByOwner = async (ownerId) => {
 
 export const getBusinessById = async (businessId) => {
   const id = parseInt(businessId, 10);
-  const json = await apiGet(`/business/${id}`);
+  const json = await apiGet(ENDPOINTS.businesses.byId(id));
   if (json) {
     const raw = json.results;
     const row = Array.isArray(raw) ? raw[0] : raw ?? json.data ?? (json.id != null ? json : null);
@@ -1054,7 +1135,7 @@ export const getBusinessById = async (businessId) => {
 
 export const updateBusiness = async (businessId, data) => {
   const requestData = buildBusinessRequestData(data, businessId);
-  const endpoints = [`${API_BASE}/my-business/edit`, `${API_BASE}/my-business/edit/`];
+  const endpoints = [`${API_BASE}${ENDPOINTS.businesses.myEdit}`, `${API_BASE}${ENDPOINTS.businesses.myEditSlash}`];
   const methods = ['PATCH'];
 
   let lastError = null;
@@ -1112,7 +1193,7 @@ export const updateBusinessStatus = async (businessId, isActive) => {
     throw new Error('No se recibió un identificador válido para cambiar el estado del negocio.');
   }
 
-  const endpoint = `${API_BASE}${isActive ? '/business/admin/enable' : '/business/admin/disable'}`;
+  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.businesses.adminEnable : ENDPOINTS.businesses.adminDisable}`;
   const payload = {
     business_id: id,
     id,
@@ -1176,21 +1257,60 @@ export const getCategories = async () => {
 // ----------------------------------------
 
 export const getMetrics = async () => {
-  const products = await getProducts();
-  const totalEntrepreneurs = mockUsers.filter((u) => u.role === 'Entrepreneur').length;
-  const activeEntrepreneurs = mockUsers.filter((u) => u.role === 'Entrepreneur').length;
+  const [products, users, businesses, analyticsSummary] = await Promise.all([
+    getProducts({ includeInactive: true }),
+    getUsers().catch(() => []),
+    getBusinesses().catch(() => []),
+    getAnalyticsSummary().catch(() => null),
+  ]);
 
-  return new Promise((resolve) => {
-    const metrics = {
-      ...mockMetrics,
-      registeredEntrepreneurs: {
-        total: totalEntrepreneurs,
-        active: activeEntrepreneurs,
-      },
-      totalProducts: products.length,
-    };
-    setTimeout(() => resolve(metrics), 500);
-  });
+  const entrepreneurs = users.filter((u) => mapApiRole(u.role) === 'comerciante');
+  const totalEntrepreneurs = entrepreneurs.length;
+  const activeEntrepreneurs = entrepreneurs.filter((u) => u.state === 1 || u.isActive).length;
+
+  const byCategory = businesses.reduce((acc, business) => {
+    const key = business?.sector?.trim() || 'Sin categoria';
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+
+  const entrepreneursByCategory = Object.entries(byCategory)
+    .map(([category, count]) => ({ category, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const topProducts = [...products]
+    .sort((a, b) => (b.views || 0) - (a.views || 0))
+    .slice(0, 5)
+    .map((product) => ({
+      id: product.id,
+      title: product.title,
+      views: Number(product.views || 0),
+      category: product.category,
+    }));
+
+  const visitors = analyticsSummary?.visitors ?? {
+    total: 0,
+    today: 0,
+    thisWeek: 0,
+    thisMonth: 0,
+    daily: defaultDailyVisitors(),
+  };
+
+  const avgTimeSeconds = analyticsSummary?.avgTimeSeconds ?? 0;
+
+  return {
+    visitors,
+    avgTimeOnPlatform: avgTimeSeconds > 0 ? formatDurationFromSeconds(avgTimeSeconds) : 'N/D',
+    avgTimeSeconds,
+    topProducts,
+    entrepreneursByCategory,
+    monthlyVisitors: analyticsSummary?.monthlyVisitors ?? defaultMonthlyVisitors(),
+    registeredEntrepreneurs: {
+      total: totalEntrepreneurs,
+      active: activeEntrepreneurs,
+    },
+    totalProducts: products.length,
+  };
 };
 
 // ----------------------------------------
@@ -1198,39 +1318,42 @@ export const getMetrics = async () => {
 // ----------------------------------------
 
 export const createUser = async (userData) => {
-  const url = `${API_BASE}/signup`;
-  
-  const res = await fetch(url, {
+  const res = await fetch(`${API_BASE}${ENDPOINTS.users.create}`, {
     method: 'POST',
-    headers: { 
+    headers: {
       'Content-Type': 'application/json',
-      ...getAuthHeaders()
+      ...getAuthHeaders(),
     },
-    body: JSON.stringify({
-      name: userData.name,
-      email: userData.email,
-      password: userData.password,
-      role: userData.role
-    }),
-    
-
+    body: JSON.stringify(userData),
   });
-  const json = await res.json();
-  if (!res.ok) {
-    
-    throw new Error(json.message || json.error);
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
   }
-  return json;
+
+  if (!res.ok) {
+    throw new Error(json?.message || json?.error || `No se pudo crear el usuario (HTTP ${res.status}).`);
+  }
+
+  return {
+    success: true,
+    message: json?.message || 'Usuario creado correctamente.',
+    user: json?.user ?? json?.data ?? json?.result ?? {
+      id: Date.now(),
+      name: userData?.name ?? '',
+      role: userData?.role ?? 'comerciante',
+      state: Number(userData?.state ?? 1),
+    },
+  };
 };
 
 export const toggleUserStatus = async (userId, isActive) => {
-  return new Promise((resolve) => {
-    const index = mockUsers.findIndex((u) => u.id === userId);
-    if (index !== -1) {
-      mockUsers[index] = { ...mockUsers[index], isActive };
-    }
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  await updateUser(userId, { state: isActive ? 1 : 0 });
+  return { success: true };
 };
 
 // ----------------------------------------

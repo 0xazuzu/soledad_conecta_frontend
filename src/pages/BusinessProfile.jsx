@@ -201,12 +201,6 @@ const BusinessProfile = () => {
           <div className="biz-sidebar-card">
             <h3 className="biz-sidebar-title">Contacto</h3>
             <div className="biz-contact-list">
-              {business.phone && (
-                <div className="biz-contact-item">
-                  <div className="biz-contact-icon"><Phone size={16} /></div>
-                  <a href={`tel:${business.phone.replace(/\s+/g, '')}`}>{business.phone}</a>
-                </div>
-              )}
               {whatsappLink && (
                 <div className="biz-contact-item">
                   <div className="biz-contact-icon" style={{ background: 'rgba(37, 211, 102, 0.1)', color: '#25D366' }}>
@@ -278,7 +272,7 @@ const BusinessProfile = () => {
           {products.length > 0 ? (
             <div className="biz-products-grid">
               {products.map(product => (
-                <Link to={`/product/${product.id}`} key={product.id} className="biz-product-card">
+                <Link to={`/producto/${product.id}`} key={product.id} className="biz-product-card">
                   <div className="biz-product-img-wrap">
                     {product.imageUrl ? (
                       <img src={product.imageUrl} alt={product.title} />

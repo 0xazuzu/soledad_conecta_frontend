@@ -53,8 +53,8 @@ const Login = () => {
         navigate(next, { replace: true });
         return;
       }
-      if (isAdminRole(user.role)) navigate('/admin', { replace: true });
-      else if (isMerchantRole(user.role)) navigate('/entrepreneur', { replace: true });
+      if (isAdminRole(user.role)) navigate('/administrador', { replace: true });
+      else if (isMerchantRole(user.role)) navigate('/emprendedor', { replace: true });
       else navigate('/', { replace: true });
     } catch (err) {
       addToast(friendlyLoginFailureMessage(err), 'error', 5000);

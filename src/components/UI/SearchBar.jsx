@@ -165,7 +165,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                       type="button"
                       key={biz.id} 
                       className="search-item search-item-button"
-                      onClick={() => handleResultClick(`/business/${biz.id}`)}
+                      onClick={() => handleResultClick(`/negocio/${biz.id}`)}
                       style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
                     >
                       <div style={{ background: 'var(--bg-color)', padding: '0.35rem', borderRadius: 'var(--radius-sm)' }}><Store size={16} /></div>
@@ -186,7 +186,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
                       type="button"
                       key={prod.id} 
                       className="search-item search-item-button"
-                      onClick={() => handleResultClick(`/product/${prod.id}`)}
+                      onClick={() => handleResultClick(`/producto/${prod.id}`)}
                       style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.75rem' }}
                     >
                       <div style={{ background: 'var(--bg-color)', padding: '0.35rem', borderRadius: 'var(--radius-sm)' }}><ShoppingBag size={16} /></div>

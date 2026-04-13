@@ -5,6 +5,7 @@ import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 import ToastContainer from './components/UI/ToastContainer';
 import CookieBanner from './components/UI/CookieBanner';
+import { configureAnalytics, trackPageView } from './services/analytics';
 import Home from './pages/Home';
 import Search from './pages/Search';
 import Productos from './pages/Productos';
@@ -65,11 +66,23 @@ function ScrollToTop() {
   return null;
 }
 
+function AnalyticsTracker() {
+  const { pathname, search } = useLocation();
+
+  useEffect(() => {
+    configureAnalytics();
+    trackPageView(pathname, search);
+  }, [pathname, search]);
+
+  return null;
+}
+
 function App() {
   return (
     <AppProvider>
       <Router>
         <ScrollToTop />
+        <AnalyticsTracker />
         <div className="app-container">
           <a href="#main-content" className="skip-to-content">
             Ir al contenido principal
@@ -79,16 +92,16 @@ function App() {
           <main className="main-content" id="main-content">
             <Routes>
               <Route path="/" element={<Home />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/search" element={<Search />} />
+              <Route path="/iniciar-sesion" element={<Login />} />
+              <Route path="/buscar" element={<Search />} />
               <Route path="/productos" element={<Productos />} />
               <Route path="/emprendimientos" element={<BusinessDirectory />} />
-              <Route path="/product/:id" element={<ProductDetails />} />
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/entrepreneur" element={<EntrepreneurDashboard />} />
-              <Route path="/admin/metrics" element={<MetricsDashboard />} />
+              <Route path="/producto/:id" element={<ProductDetails />} />
+              <Route path="/administrador" element={<AdminDashboard />} />
+              <Route path="/emprendedor" element={<EntrepreneurDashboard />} />
+              <Route path="/administrador/metricas" element={<MetricsDashboard />} />
               <Route path="/pqrs" element={<Pqrs />} />
-              <Route path="/business/:id" element={<BusinessProfile />} />
+              <Route path="/negocio/:id" element={<BusinessProfile />} />
               <Route path="/seguridad" element={<Seguridad />} />
               <Route path="/privacidad" element={<Privacidad />} />
               <Route path="/terminos" element={<Terminos />} />

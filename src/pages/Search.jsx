@@ -208,7 +208,7 @@ const Search = () => {
               </div>
               <div className="products-grid">
                 {visibleProducts.map((product) => (
-                  <Link to={`/product/${product.id}`} key={product.id} className="product-card">
+                  <Link to={`/producto/${product.id}`} key={product.id} className="product-card">
                     <div className="product-image-container">
                       {product.imageUrl ? (
                         <img src={product.imageUrl} alt={product.title} className="product-image" />

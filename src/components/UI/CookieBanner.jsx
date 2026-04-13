@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Button from './Button';
+import { grantAnalyticsConsent, denyAnalyticsConsent } from '../../services/analytics';
 import './CookieBanner.css';
 
 const CookieBanner = () => {
@@ -16,6 +17,9 @@ const CookieBanner = () => {
       // If already accepted, notify Tag Manager (in case it wasn't captured on page load)
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({ event: 'cookie_consent_granted' });
+      grantAnalyticsConsent();
+    } else {
+      denyAnalyticsConsent();
     }
   }, []);
 
@@ -26,12 +30,14 @@ const CookieBanner = () => {
     // Notify DataLayer / GTM that consent is granted
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ event: 'cookie_consent_granted' });
+    grantAnalyticsConsent();
   };
 
   const handleReject = () => {
     // We store 'rejected' to not show banner again
     localStorage.setItem('soledad-cookie-consent', 'rejected');
     setIsVisible(false);
+    denyAnalyticsConsent();
   };
 
   if (!isVisible) return null;

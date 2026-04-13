@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Store } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { formatCOP, getProducts } from '../services/api';
+import Skeleton, { ProductCardSkeleton } from '../components/UI/Skeleton';
 import './Search.css';
 
 const PRODUCTS_PER_PAGE = 12;
@@ -165,7 +166,19 @@ const Productos = () => {
       </div>
 
       {loading ? (
-        <div className="search-loading">Cargando artículos…</div>
+        <div className="search-sections" aria-live="polite" aria-busy="true">
+          <section className="search-section">
+            <div className="search-section-head">
+              <Skeleton width="180px" height="1.8rem" />
+              <Skeleton width="100px" height="1rem" />
+            </div>
+            <div className="products-grid">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <ProductCardSkeleton key={i} />
+              ))}
+            </div>
+          </section>
+        </div>
       ) : filteredProducts.length === 0 ? (
         <div className="search-empty">
           <h2>No hay artículos para esta categoría</h2>
@@ -184,7 +197,7 @@ const Productos = () => {
 
           <div className="products-grid">
             {visibleProducts.map((product) => (
-              <Link to={`/product/${product.id}`} key={product.id} className="product-card">
+              <Link to={`/producto/${product.id}`} key={product.id} className="product-card">
                 <div className="product-image-container">
                   {product.imageUrl ? (
                     <img src={product.imageUrl} alt={product.title} className="product-image" />

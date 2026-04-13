@@ -3,16 +3,13 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Sun, Moon, User, Store, LayoutDashboard, ChevronDown, HelpCircle, ShoppingBag, Menu, X } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
-import { getAuthToken } from '../../services/api';
 import SearchBar from '../UI/SearchBar';
 import Modal from '../UI/Modal';
 import Button from '../UI/Button';
 import './Navbar.css';
 
-const showDevDemo = import.meta.env.DEV;
-
 const Navbar = () => {
-  const { theme, toggleTheme, currentUser, loginAs, users, logout, categories } = useAppContext();
+  const { theme, toggleTheme, currentUser, logout, categories } = useAppContext();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -23,7 +20,7 @@ const Navbar = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (location.pathname === '/search') {
+    if (location.pathname === '/buscar') {
       setSearchTerm(searchParams.get('q') || '');
     } else {
       setSearchTerm('');
@@ -73,21 +70,20 @@ const Navbar = () => {
     return () => document.removeEventListener('click', handleOutsideClick);
   }, []);
 
-  const isAdminView = location.pathname.startsWith('/admin');
-  const isEntrepreneurView = location.pathname.startsWith('/entrepreneur');
+  const isAdminView = location.pathname.startsWith('/administrador');
+  const isEntrepreneurView = location.pathname.startsWith('/emprendedor');
   const isDashboardView = isAdminView || isEntrepreneurView;
   const hideSearch = isDashboardView;
 
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchTerm.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchTerm)}`);
+      navigate(`/buscar?q=${encodeURIComponent(searchTerm)}`);
       setMobileMenuOpen(false);
     }
   };
 
   const isGuest = !currentUser;
-  const showGuestDropdown = isGuest && showDevDemo;
   const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
   const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur', 'Comerciante'].includes(role);
   
@@ -144,7 +140,7 @@ const Navbar = () => {
 
               {isGuest ? (
                 <Link 
-                  to="/login" 
+                  to="/iniciar-sesion" 
                   className="nav-mobile-link"
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -155,7 +151,7 @@ const Navbar = () => {
                   <div className="nav-mobile-section-title">{currentUser.name}</div>
                   <button 
                     className="nav-mobile-link" 
-                    onClick={() => { logout(); navigate('/'); setMobileMenuOpen(false); }}
+                    onClick={async () => { await logout(); navigate('/'); setMobileMenuOpen(false); }}
                     style={{ color: '#ef4444' }}
                   >
                     Cerrar sesión
@@ -208,7 +204,7 @@ const Navbar = () => {
 
               {isGuest ? (
                 <Link 
-                  to="/login" 
+                  to="/iniciar-sesion" 
                   className="nav-mobile-link"
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -218,18 +214,18 @@ const Navbar = () => {
                 <>
                   <div className="nav-mobile-section-title">{currentUser.name}</div>
                   {isAdminRole(currentUser.role) && (
-                    <Link to="/admin" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                    <Link to="/administrador" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                       <LayoutDashboard size={20} /> Panel Admin
                     </Link>
                   )}
                   {isMerchantRole(currentUser.role) && (
-                    <Link to="/entrepreneur" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
+                    <Link to="/emprendedor" className="nav-mobile-link" onClick={() => setMobileMenuOpen(false)}>
                       <Store size={20} /> Mi negocio
                     </Link>
                   )}
                   <button 
                     className="nav-mobile-link" 
-                    onClick={() => { logout(); navigate('/'); setMobileMenuOpen(false); }}
+                    onClick={async () => { await logout(); navigate('/'); setMobileMenuOpen(false); }}
                     style={{ color: '#ef4444' }}
                   >
                     Cerrar sesión
@@ -322,7 +318,7 @@ const Navbar = () => {
             <div className={`role-switcher-dropdown ${userMenuOpen ? 'open' : ''}`}>
               {isGuest ? (
                 <Link
-                  to="/login"
+                  to="/iniciar-sesion"
                   className="user-menu-btn user-menu-btn-link"
                   aria-label="Iniciar sesión"
                 >
@@ -342,7 +338,7 @@ const Navbar = () => {
                   <ChevronDown size={14} className={`user-chevron ${userMenuOpen ? 'open' : ''}`} aria-hidden />
                 </button>
               )}
-              {(currentUser || showGuestDropdown) && userMenuOpen && (
+              {currentUser && userMenuOpen && (
                 <div className="dropdown-menu" role="menu">
                   {isAdminRole(currentUser?.role) && (
                     <>
@@ -350,11 +346,11 @@ const Navbar = () => {
                       {currentUser.email ? (
                         <div className="dropdown-email">{currentUser.email}</div>
                       ) : null}
-                      <Link to="/admin" className="dropdown-nav-link">
+                      <Link to="/administrador" className="dropdown-nav-link">
                         <LayoutDashboard size={16} aria-hidden />
                         Panel de control
                       </Link>
-                      <Link to="/admin/metrics" className="dropdown-nav-link dropdown-nav-link-sub">
+                      <Link to="/administrador/metricas" className="dropdown-nav-link dropdown-nav-link-sub">
                         Métricas
                       </Link>
                     </>
@@ -365,7 +361,7 @@ const Navbar = () => {
                       {currentUser.email ? (
                         <div className="dropdown-email">{currentUser.email}</div>
                       ) : null}
-                      <Link to="/entrepreneur" className="dropdown-nav-link">
+                      <Link to="/emprendedor" className="dropdown-nav-link">
                         <Store size={16} aria-hidden />
                         Mi negocio
                       </Link>
@@ -375,33 +371,13 @@ const Navbar = () => {
                     <button
                       type="button"
                       className="dropdown-logout-btn"
-                      onClick={() => {
-                        logout();
+                      onClick={async () => {
+                        await logout();
                         navigate('/');
                       }}
                     >
                       Cerrar sesión
                     </button>
-                  )}
-                  {showGuestDropdown && users.length > 0 && (
-                    <>
-                      <div className="dropdown-title">Modo demo (local)</div>
-                      {users.map((u) => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          className={
-                            currentUser?.id === u.id && !getAuthToken() ? 'active' : ''
-                          }
-                          onClick={() => {
-                            loginAs(u.id);
-                            navigate(isAdminRole(u.role) ? '/admin' : '/entrepreneur');
-                          }}
-                        >
-                          {u.name} ({u.role})
-                        </button>
-                      ))}
-                    </>
                   )}
                 </div>
               )}

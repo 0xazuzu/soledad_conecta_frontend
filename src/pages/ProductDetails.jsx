@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import './ProductDetails.css';
 import './Pqrs.css';
-import { ProductDetailsSkeleton } from '../components/UI/Skeleton';
+import Skeleton, { ProductDetailsSkeleton } from '../components/UI/Skeleton';
 
 // =============================================
 // STAR COMPONENTS
@@ -79,7 +79,36 @@ const ReviewsSection = ({ productId }) => {
 
   const getInitials = (name) => name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
-  if (loading) return <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>Cargando reseñas...</div>;
+  if (loading) {
+    return (
+      <div className="reviews-section container" aria-live="polite" aria-busy="true">
+        <div className="reviews-panel">
+          <div className="reviews-header">
+            <div>
+              <Skeleton width="280px" height="1.8rem" style={{ marginBottom: '0.5rem' }} />
+              <Skeleton width="120px" height="1rem" />
+            </div>
+            <Skeleton width="140px" height="2.2rem" borderRadius="var(--radius-full)" />
+          </div>
+
+          {[1, 2, 3].map((item) => (
+            <div className="review-item" key={item}>
+              <div className="review-top" style={{ marginBottom: '0.75rem' }}>
+                <div className="review-author" style={{ gap: '0.8rem' }}>
+                  <Skeleton variant="circle" width="38px" height="38px" />
+                  <Skeleton width="140px" height="1rem" />
+                </div>
+                <Skeleton width="90px" height="0.9rem" />
+              </div>
+              <Skeleton width="110px" height="1rem" style={{ marginBottom: '0.7rem' }} />
+              <Skeleton width="100%" height="0.95rem" style={{ marginBottom: '0.45rem' }} />
+              <Skeleton width="92%" height="0.95rem" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="reviews-section container">
@@ -264,7 +293,7 @@ const ProductDetails = () => {
   const seller = businessContact
     ? { name: businessContact.name, phone: businessContact.phone }
     : (sellerFromUser || { name: 'Vendedor Desconocido', phone: '' });
-  const businessLink = product.businessId ? `/business/${product.businessId}` : null;
+    const businessLink = product.businessId ? `/negocio/${product.businessId}` : null;
   const soldCount = (product.id * 7) % 500;
 
   const handleWhatsApp = () => {

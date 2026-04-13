@@ -29,7 +29,7 @@ const Footer = () => {
             <span className="footer-links-title">Navegación</span>
             <Link to="/" className="footer-link"><Home size={14} /> Vitrina</Link>
             <Link to="/emprendimientos" className="footer-link"><Store size={14} /> Emprendimientos</Link>
-            <Link to="/search" className="footer-link"><ShoppingBag size={14} /> Buscar productos</Link>
+            <Link to="/buscar" className="footer-link"><ShoppingBag size={14} /> Buscar productos</Link>
           </div>
 
           {/* External Links */}

@@ -454,6 +454,95 @@
   font-size: 0.95rem;
 }
 
+.home-state-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.35rem 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  margin-bottom: 1.8rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.home-state-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-state-content h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  color: var(--text-primary);
+}
+
+.home-state-content p {
+  margin: 0 0 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.home-state-error {
+  border-color: rgba(220, 38, 38, 0.25);
+  background: linear-gradient(180deg, rgba(254, 242, 242, 0.9), rgba(255, 255, 255, 0.95));
+}
+
+[data-theme="dark"] .home-state-error {
+  border-color: rgba(248, 113, 113, 0.32);
+  background: linear-gradient(180deg, rgba(69, 12, 12, 0.55), rgba(30, 15, 15, 0.45));
+}
+
+.home-state-error .home-state-icon {
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .home-state-error .home-state-icon {
+  color: #fda4a4;
+}
+
+.home-state-empty {
+  border-color: rgba(29, 41, 74, 0.12);
+  background: linear-gradient(180deg, rgba(239, 244, 255, 0.85), rgba(255, 255, 255, 0.96));
+}
+
+[data-theme="dark"] .home-state-empty {
+  border-color: rgba(147, 197, 253, 0.2);
+  background: linear-gradient(180deg, rgba(19, 31, 62, 0.5), rgba(16, 24, 44, 0.42));
+}
+
+.home-state-empty .home-state-icon {
+  background: rgba(29, 41, 74, 0.1);
+  color: var(--accent-color);
+}
+
+[data-theme="dark"] .home-state-empty .home-state-icon {
+  color: #93c5fd;
+}
+
+.home-state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--accent-color);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+[data-theme="dark"] .home-state-link {
+  color: var(--accent-yellow);
+}
+
+.home-state-link:hover {
+  opacity: 0.85;
+}
+
 /* === Responsive === */
 @media (max-width: 900px) {
   .home-banner-slide {
@@ -496,6 +585,11 @@
   .section-header {
     flex-direction: column;
     gap: 0.5rem;
+    align-items: flex-start;
+  }
+
+  .home-state-card {
+    flex-direction: column;
     align-items: flex-start;
   }
 }

@@ -8,6 +8,7 @@ import {
   getCategories,
   createProduct,
   updateProduct,
+  updateProductStatus,
   deleteProduct,
   updateBusiness,
 } from '../services/api';
@@ -277,14 +278,13 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
 const BusinessFormModal = ({ business, onSave, onClose }) => {
   const isEditing = !!business;
   const isInitialSetup = !business;
-  const [formError, setFormError] = useState('');
+  const [formErrors, setFormErrors] = useState([]);
   const [form, setForm] = useState({
     name: business?.name || '',
     sector: normalizeSector(business?.sector || ''),
     description: business?.description || '',
     address: business?.address || '',
-    phone: business?.phone || '',
-    whatsapp: business?.whatsapp || '',
+    whatsapp: business?.whatsapp || business?.phone || '',
     email: business?.email || '',
     instagram: business?.socialMedia?.instagram || '',
     facebook: business?.socialMedia?.facebook || '',
@@ -322,21 +322,35 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
   };
 
   const handleSubmit = () => {
-    setFormError('');
+    setFormErrors([]);
     const hasName = !!form.name.trim();
     const hasCategory = !!form.sector.trim();
     const hasEmail = !!form.email.trim();
+    const hasLogo = !!(form.logo && form.logo.length > 0);
+    const isValidEmail = form.email.includes('@');
     const whatsappDigits = String(form.whatsapp || '').replace(/\D/g, '');
     const isValidWhatsapp = whatsappDigits.length === 10 && whatsappDigits.startsWith('3');
-    const hasPhone = !!(form.phone.trim() || form.whatsapp.trim());
+    const hasWhatsapp = !!form.whatsapp.trim();
+    const nextErrors = [];
 
-    if (!hasName || !hasCategory || !hasEmail || !hasPhone) {
-      setFormError('Completa nombre, sector, correo y al menos un número de contacto.');
-      return;
+    if (!hasName || !hasCategory || !hasEmail || !hasWhatsapp) {
+      nextErrors.push('Completa nombre, sector, correo y WhatsApp.');
+    }
+
+    if (!hasLogo) {
+      nextErrors.push('Debes subir una foto o logo del negocio.');
+    }
+
+    if (!isValidEmail) {
+      nextErrors.push('El correo debe contener un @.');
     }
 
     if (form.whatsapp.trim() && !isValidWhatsapp) {
-      setFormError('El WhatsApp debe comenzar con 3 y tener exactamente 10 dígitos.');
+      nextErrors.push('El WhatsApp debe comenzar por 3 y tener exactamente 10 dígitos.');
+    }
+
+    if (nextErrors.length > 0) {
+      setFormErrors(nextErrors);
       return;
     }
 
@@ -345,7 +359,6 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
       sector: normalizeSector(form.sector),
       description: form.description,
       address: form.address,
-      phone: form.phone.trim(),
       whatsapp: form.whatsapp.trim(),
       email: form.email.trim(),
       socialMedia: {
@@ -379,10 +392,18 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
           Completa los datos para crear tu negocio y continuar.
         </p>
       )}
-      {formError && (
-        <p className="entre-form-hint" style={{ color: '#dc2626', marginBottom: '1rem' }}>
-          {formError}
-        </p>
+      {formErrors.length > 0 && (
+        <div className="entre-form-alert" role="alert" aria-live="polite">
+          <div className="entre-form-alert-header">
+            <AlertCircle size={18} />
+            <span>Revisa estos datos antes de continuar</span>
+          </div>
+          <ul className="entre-form-alert-list">
+            {formErrors.map((error) => (
+              <li key={error}>{error}</li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="entre-form-row">
         <div className="entre-form-group">
@@ -411,17 +432,11 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
           value={form.description} onChange={(e) => handleChange('description', e.target.value)} />
       </div>
 
-      <div className="entre-form-row">
-        <div className="entre-form-group">
-          <label className="entre-form-label">Teléfono</label>
-          <input className="entre-form-input" type="tel" placeholder="+57 300 123 4567"
-            value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} />
-        </div>
-        <div className="entre-form-group">
-          <label className="entre-form-label">WhatsApp</label>
-          <input className="entre-form-input" type="tel" placeholder="+57 300 123 4567"
-            value={form.whatsapp} onChange={(e) => handleChange('whatsapp', e.target.value)} />
-        </div>
+      <div className="entre-form-group">
+        <label className="entre-form-label">WhatsApp *</label>
+        <input className="entre-form-input" type="tel" placeholder="3001234567"
+          value={form.whatsapp} onChange={(e) => handleChange('whatsapp', e.target.value)} />
+        <p className="entre-form-hint">Debe comenzar por 3 y tener 10 dígitos.</p>
       </div>
 
       <div className="entre-form-group">
@@ -449,7 +464,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
       </div>
 
       <div className="entre-form-group">
-        <label className="entre-form-label">Imagen / Logo del negocio</label>
+        <label className="entre-form-label">Imagen / Logo del negocio *</label>
         <div
           className="entre-file-upload-zone"
           onClick={() => document.getElementById('business-logo-input').click()}
@@ -493,7 +508,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
             </div>
           </div>
         )}
-        <p className="entre-form-hint">Sube una imagen desde tu dispositivo para el logo de tu negocio.</p>
+        <p className="entre-form-hint">Es obligatorio subir una foto o logo para crear o actualizar el negocio.</p>
       </div>
     </Modal>
   );
@@ -521,6 +536,8 @@ const EntrepreneurDashboard = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [showBusinessModal, setShowBusinessModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [confirmVisibilityChange, setConfirmVisibilityChange] = useState(null);
+  const [adminHiddenNotice, setAdminHiddenNotice] = useState(null);
 
   const loadDashboardData = async () => {
     if (!currentUser) return;
@@ -601,8 +618,37 @@ const EntrepreneurDashboard = () => {
     setConfirmDelete(null);
   };
 
-  const handleToggleProduct = (productId) => {
-    setProducts((prev) => prev.map((p) => p.id === productId ? { ...p, isActive: !p.isActive } : p));
+  const requestToggleProductVisibility = (product) => {
+    if (!product.isActive && product.hiddenByAdmin) {
+      setAdminHiddenNotice(product);
+      return;
+    }
+    setConfirmVisibilityChange(product);
+  };
+
+  const handleConfirmToggleProductVisibility = async () => {
+    if (!confirmVisibilityChange) return;
+    const product = confirmVisibilityChange;
+    const nextState = !product.isActive;
+
+    try {
+      await updateProductStatus(product.id, nextState);
+      setProducts((prev) =>
+        prev.map((p) => (
+          p.id === product.id
+            ? { ...p, isActive: nextState, hiddenByAdmin: false, visibilitySource: nextState ? null : 'merchant' }
+            : p
+        ))
+      );
+      addToast(
+        nextState ? 'Producto visible en la vitrina.' : 'Producto oculto de la vitrina.',
+        'success'
+      );
+    } catch (error) {
+      addToast(error?.message || 'No se pudo actualizar la visibilidad del producto.', 'error', 5000);
+    } finally {
+      setConfirmVisibilityChange(null);
+    }
   };
 
   // ---- BUSINESS HANDLERS ----
@@ -650,11 +696,7 @@ const EntrepreneurDashboard = () => {
         <h3>Acceso restringido</h3>
         <p>
           Debes iniciar sesión como emprendedor para acceder a este panel.{' '}
-          <Link to="/login?next=/entrepreneur">Iniciar sesión</Link>
-          {import.meta.env.DEV && (
-            <> o el modo demo en el menú de usuario (solo desarrollo).</>
-          )}
-          .
+          <Link to="/iniciar-sesion?next=/emprendedor">Iniciar sesión</Link>.
         </p>
       </div>
     );
@@ -778,6 +820,11 @@ const EntrepreneurDashboard = () => {
 
                 return (
                   <div key={product.id} className={`entre-product-card ${!product.isActive ? 'inactive' : ''}`}>
+                    {!product.isActive && (
+                      <span className={`entre-status-badge ${product.hiddenByAdmin ? 'inactive' : 'active'}`} style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
+                        {product.hiddenByAdmin ? 'Oculto por administrador' : 'Oculto por ti'}
+                      </span>
+                    )}
                     <div className="entre-product-card-top">
                       {product.imageUrl ? (
                         <img src={product.imageUrl} alt={product.title} className="entre-product-img" />
@@ -798,8 +845,12 @@ const EntrepreneurDashboard = () => {
 
                     <div className="entre-product-card-actions">
                       <button onClick={() => handleEditProduct(product)}><Pencil size={14} /> Editar</button>
-                      <button onClick={() => handleToggleProduct(product.id)}>
-                        {product.isActive ? <><EyeOff size={14} /> Ocultar</> : <><Eye size={14} /> Mostrar</>}
+                      <button onClick={() => requestToggleProductVisibility(product)}>
+                        {product.isActive
+                          ? <><EyeOff size={14} /> Ocultar</>
+                          : product.hiddenByAdmin
+                            ? <><Eye size={14} /> Bloqueado</>
+                            : <><Eye size={14} /> Mostrar</>}
                       </button>
                       <button className="delete-action" onClick={() => setConfirmDelete(product)}>
                         <Trash2 size={14} /> Eliminar
@@ -814,11 +865,6 @@ const EntrepreneurDashboard = () => {
               <PackageOpen size={64} />
               <h3>{searchTerm ? 'Sin resultados' : 'Aún no tienes productos'}</h3>
               <p>{searchTerm ? 'Intenta buscar con otras palabras.' : 'Agrega tu primer producto para que los clientes lo vean en la vitrina.'}</p>
-              {!searchTerm && (
-                <Button variant="accent" onClick={() => { setEditingProduct(null); setShowProductModal(true); }}>
-                  <Plus size={18} /> Agregar Producto
-                </Button>
-              )}
             </div>
           )}
         </div>
@@ -860,7 +906,7 @@ const EntrepreneurDashboard = () => {
                 <p className="entre-section-subtitle">Así pueden comunicarse contigo los clientes.</p>
                 <div className="entre-info-grid">
                   <div className="entre-info-item">
-                    <span className="entre-info-label">Telefono/WhatsApp</span>
+                    <span className="entre-info-label">WhatsApp</span>
                     <span className="entre-info-value">{business.whatsapp || 'No definido'}</span>
                   </div>
                   <div className="entre-info-item">
@@ -917,6 +963,44 @@ const EntrepreneurDashboard = () => {
       {confirmDelete && (
         <ConfirmModal itemName={confirmDelete.title}
           onConfirm={handleDeleteProduct} onCancel={() => setConfirmDelete(null)} />
+      )}
+      {confirmVisibilityChange && (
+        <Modal
+          title={confirmVisibilityChange.isActive ? 'Ocultar producto' : 'Mostrar producto'}
+          onClose={() => setConfirmVisibilityChange(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmVisibilityChange(null)}>
+                Cancelar
+              </Button>
+              <Button variant="accent" onClick={handleConfirmToggleProductVisibility}>
+                {confirmVisibilityChange.isActive ? 'Si, ocultar' : 'Si, mostrar'}
+              </Button>
+            </>
+          }
+        >
+          <p className="entre-confirm-text">
+            {confirmVisibilityChange.isActive
+              ? <>¿Estás seguro de ocultar <strong>{confirmVisibilityChange.title}</strong> de la vitrina?</>
+              : <>¿Estás seguro de mostrar <strong>{confirmVisibilityChange.title}</strong> en la vitrina?</>}
+          </p>
+        </Modal>
+      )}
+      {adminHiddenNotice && (
+        <Modal
+          title="Producto ocultado por un administrador"
+          onClose={() => setAdminHiddenNotice(null)}
+          footer={
+            <Button variant="accent" onClick={() => setAdminHiddenNotice(null)}>
+              Entendido
+            </Button>
+          }
+        >
+          <p className="entre-confirm-text">
+            <strong>{adminHiddenNotice.title}</strong> fue ocultado por un administrador.
+            No puedes volver a mostrarlo desde tu panel. Debes comunicarte con el administrador para resolverlo.
+          </p>
+        </Modal>
       )}
     </div>
   );

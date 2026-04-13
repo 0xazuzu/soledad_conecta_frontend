@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { mockUsers, mockCategories } from '../data/mockData';
+import { mockCategories } from '../data/mockData';
 import {
   getProducts,
   getAuthSession,
@@ -18,10 +18,8 @@ const AppContext = createContext({
   toggleTheme: () => {},
   login: async () => null,
   logout: async () => {},
-  loginAs: () => {},
   addProduct: () => {},
   toggleProductStatus: () => {},
-  addEntrepreneur: () => {},
   toasts: [],
   addToast: () => {},
   removeToast: () => {},
@@ -43,7 +41,7 @@ function readStoredTheme() {
 export const useAppContext = () => useContext(AppContext);
 
 export const AppProvider = ({ children }) => {
-  const [users, setUsers] = useState(mockUsers);
+  const [users] = useState([]);
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [categories] = useState(mockCategories);
@@ -110,15 +108,6 @@ export const AppProvider = ({ children }) => {
     ));
   };
 
-  const addEntrepreneur = (userData) => {
-    const newUser = {
-      ...userData,
-      id: Date.now(),
-      role: 'Entrepreneur',
-    };
-    setUsers([...users, newUser]);
-  };
-
   const login = async (email, password) => {
     const { user } = await loginWithPassword(email, password);
     setCurrentUser(user);
@@ -136,18 +125,6 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  /** Demo local: no JWT; útil solo en desarrollo sin API de auth. */
-  const loginAs = (userId) => {
-    if (userId === null) {
-      clearAuthSession();
-      setCurrentUser(null);
-      return;
-    }
-    clearAuthSession();
-    const user = users.find((u) => u.id === userId);
-    setCurrentUser(user || null);
-  };
-
   const value = {
     users,
     products,
@@ -158,10 +135,8 @@ export const AppProvider = ({ children }) => {
     toggleTheme,
     login,
     logout,
-    loginAs,
     addProduct,
     toggleProductStatus,
-    addEntrepreneur,
     toasts,
     addToast,
     removeToast

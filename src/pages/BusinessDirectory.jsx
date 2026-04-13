@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Store } from 'lucide-react';
 import { getBusinesses } from '../services/api';
+import Skeleton, { BusinessCardSkeleton } from '../components/UI/Skeleton';
 import './Search.css';
 
 const BUSINESSES_PER_PAGE = 12;
@@ -162,7 +163,19 @@ const BusinessDirectory = () => {
       </div>
 
       {loading ? (
-        <div className="search-loading">Cargando emprendimientos…</div>
+        <div className="search-sections" aria-live="polite" aria-busy="true">
+          <section className="search-section">
+            <div className="search-section-head">
+              <Skeleton width="220px" height="1.8rem" />
+              <Skeleton width="100px" height="1rem" />
+            </div>
+            <div className="businesses-grid">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <BusinessCardSkeleton key={i} />
+              ))}
+            </div>
+          </section>
+        </div>
       ) : filteredBusinesses.length === 0 ? (
         <div className="search-empty">
           <h2>No hay emprendimientos para esta categoría</h2>
@@ -178,7 +191,7 @@ const BusinessDirectory = () => {
           </div>
           <div className="businesses-grid">
             {visibleBusinesses.map((b) => (
-              <Link to={`/business/${b.id}`} key={b.id} className="business-card">
+              <Link to={`/negocio/${b.id}`} key={b.id} className="business-card">
                 <div className="business-card-media">
                   {b.imageUrl ? (
                     <img src={b.imageUrl} alt={b.name} className="business-card-img" />

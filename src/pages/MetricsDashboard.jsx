@@ -10,6 +10,7 @@ import {
   BarChart3,
   Activity,
 } from 'lucide-react';
+import Skeleton from '../components/UI/Skeleton';
 import './MetricsDashboard.css';
 
 // Colores para las barras de categorías
@@ -38,8 +39,43 @@ const MetricsDashboard = () => {
 
   if (loading) {
     return (
-      <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>
-        Cargando métricas de la plataforma...
+      <div className="metrics-dashboard container" aria-live="polite" aria-busy="true">
+        <header className="metrics-header">
+          <Skeleton width="260px" height="2.2rem" style={{ marginBottom: '0.6rem' }} />
+          <Skeleton width="420px" height="1rem" />
+        </header>
+
+        <div className="metrics-kpi-row">
+          {[1, 2, 3, 4].map((item) => (
+            <div className="metrics-kpi-card" key={item}>
+              <Skeleton variant="circle" width="44px" height="44px" />
+              <div style={{ flex: 1 }}>
+                <Skeleton width="60%" height="1.6rem" style={{ marginBottom: '0.4rem' }} />
+                <Skeleton width="80%" height="0.9rem" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="metrics-charts-grid">
+          {[1, 2].map((item) => (
+            <div className="metrics-chart-panel" key={`top-${item}`}>
+              <Skeleton width="200px" height="1.2rem" style={{ marginBottom: '0.5rem' }} />
+              <Skeleton width="280px" height="0.9rem" style={{ marginBottom: '1.2rem' }} />
+              <Skeleton height="220px" borderRadius="var(--radius-md)" />
+            </div>
+          ))}
+        </div>
+
+        <div className="metrics-charts-grid">
+          {[1, 2].map((item) => (
+            <div className="metrics-chart-panel" key={`bottom-${item}`}>
+              <Skeleton width="220px" height="1.2rem" style={{ marginBottom: '0.5rem' }} />
+              <Skeleton width="260px" height="0.9rem" style={{ marginBottom: '1.2rem' }} />
+              <Skeleton height="220px" borderRadius="var(--radius-md)" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -53,17 +89,30 @@ const MetricsDashboard = () => {
   }
 
   // Cálculos
-  const maxDaily = Math.max(...metrics.visitors.daily.map((d) => d.count));
-  const maxMonthly = Math.max(...metrics.monthlyVisitors.map((m) => m.count));
-  const maxCategoryCount = Math.max(...metrics.entrepreneursByCategory.map((c) => c.count));
-  const maxViews = Math.max(...metrics.topProducts.map((p) => p.views));
+  const dailyVisitors = Array.isArray(metrics?.visitors?.daily) && metrics.visitors.daily.length
+    ? metrics.visitors.daily
+    : [{ day: 'N/D', count: 0 }];
+  const monthlyVisitors = Array.isArray(metrics?.monthlyVisitors) && metrics.monthlyVisitors.length
+    ? metrics.monthlyVisitors
+    : [{ month: 'N/D', count: 0 }];
+  const entrepreneursByCategory = Array.isArray(metrics?.entrepreneursByCategory) && metrics.entrepreneursByCategory.length
+    ? metrics.entrepreneursByCategory
+    : [{ category: 'Sin datos', count: 0 }];
+  const topProducts = Array.isArray(metrics?.topProducts) && metrics.topProducts.length
+    ? metrics.topProducts
+    : [{ id: 'na', title: 'Sin datos', views: 0, category: '-' }];
+
+  const maxDaily = Math.max(1, ...dailyVisitors.map((d) => d.count));
+  const maxMonthly = Math.max(1, ...monthlyVisitors.map((m) => m.count));
+  const maxCategoryCount = Math.max(1, ...entrepreneursByCategory.map((c) => c.count));
+  const maxViews = Math.max(1, ...topProducts.map((p) => p.views));
 
   // Categoría con mayor número de emprendimientos
-  const topCategory = metrics.entrepreneursByCategory.reduce((prev, curr) =>
+  const topCategory = entrepreneursByCategory.reduce((prev, curr) =>
     curr.count > prev.count ? curr : prev
   );
 
-  const totalEntrepreneursByCategory = metrics.entrepreneursByCategory.reduce(
+  const totalEntrepreneursByCategory = entrepreneursByCategory.reduce(
     (sum, c) => sum + c.count, 0
   );
 
@@ -174,7 +223,7 @@ const MetricsDashboard = () => {
           <h3 className="metrics-chart-title">Visitantes por día</h3>
           <p className="metrics-chart-desc">Tráfico de la última semana</p>
           <div className="metrics-bar-chart">
-            {metrics.visitors.daily.map((day, i) => (
+            {dailyVisitors.map((day, i) => (
               <div className="metrics-bar-item" key={i}>
                 <div
                   className="metrics-bar"
@@ -197,7 +246,7 @@ const MetricsDashboard = () => {
           <h3 className="metrics-chart-title">Tendencia mensual</h3>
           <p className="metrics-chart-desc">Visitantes por mes</p>
           <div className="metrics-bar-chart">
-            {metrics.monthlyVisitors.map((month, i) => (
+            {monthlyVisitors.map((month, i) => (
               <div className="metrics-bar-item" key={i}>
                 <div
                   className="metrics-bar"
@@ -228,7 +277,7 @@ const MetricsDashboard = () => {
           </h3>
           <p className="metrics-chart-desc">Distribución de emprendimientos registrados</p>
           <div className="metrics-h-bar-chart">
-            {metrics.entrepreneursByCategory
+            {entrepreneursByCategory
               .sort((a, b) => b.count - a.count)
               .map((cat, i) => (
                 <div className="metrics-h-bar-row" key={i}>
@@ -263,7 +312,7 @@ const MetricsDashboard = () => {
               </tr>
             </thead>
             <tbody>
-              {metrics.topProducts.map((product, i) => {
+              {topProducts.map((product, i) => {
                 const rankClass =
                   i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'default';
                 return (

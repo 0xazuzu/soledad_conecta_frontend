@@ -5,23 +5,15 @@ import SearchBar from '../components/UI/SearchBar';
 import Button from '../components/UI/Button';
 import {
   getProducts,
-  updateProductStatus,
   getUsers,
   getBusinesses,
-  getCategories,
+  getPqrs,
   createUser,
   normalizeUser,
   updateUser,
   deleteUser,
-  toggleUserStatus,
-  addBusiness,
+  updateAdminProductStatus,
   updateBusinessStatus,
-  addCategory,
-  updateCategory,
-  deleteCategory,
-  createProduct,
-  updateProduct,
-  deleteProduct,
 } from '../services/api';
 import {
   Package,
@@ -29,15 +21,15 @@ import {
   Briefcase,
   Power,
   Activity,
-  Grid,
   X,
-  Plus,
   Pencil,
   Trash2,
   BarChart3,
   UserPlus,
-  FolderPlus,
+  MessageSquare,
+  Eye,
 } from 'lucide-react';
+import Skeleton from '../components/UI/Skeleton';
 import './AdminDashboard.css';
 
 // =============================================
@@ -76,21 +68,29 @@ const ConfirmModal = ({ message, itemName, onConfirm, onCancel }) => (
 
 
 // --- User Form Modal ---
-const UserFormModal = ({ user, onSave, onClose }) => {
+const UserFormModal = ({ user, onSave, onClose, addToast }) => {
   const isEditing = !!user;
   const [form, setForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
-    password: user?.password || '',
     role: user?.role || 'comerciante',
   });
   const [loading, setLoading] = useState(false);
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
-   const handleSubmit = async () => {
-    if (!form.name.trim() || !form.email.trim() || (!isEditing && !form.password.trim())) {
-        addToast('Por favor completa todos los campos obligatorios.', 'info');
+  const handleSubmit = async () => {
+    if (!form.name.trim()) {
+      addToast('Por favor completa el nombre.', 'info');
+      return;
+    }
+    if (!form.email.trim()) {
+      addToast('Por favor completa el correo.', 'info');
+      return;
+    }
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+    if (!validEmail) {
+      addToast('Ingresa un correo valido.', 'info');
       return;
     }
     
@@ -113,7 +113,7 @@ const UserFormModal = ({ user, onSave, onClose }) => {
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
           <Button variant="accent" onClick={handleSubmit} disabled={loading}>
-            {loading ? 'Procesando...' : (isEditing ? 'Guardar Cambios' : 'Crear Usuario')}
+            {loading ? 'Guardando datos...' : (isEditing ? 'Guardar Cambios' : 'Crear Usuario')}
           </Button>
         </>
       }
@@ -123,19 +123,17 @@ const UserFormModal = ({ user, onSave, onClose }) => {
         <input className="admin-form-input" type="text" placeholder="Ej: María García"
           value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
       </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Correo Electronico</label>
-        <input className="admin-form-input" type="email" placeholder="ejemplo@correo.com"
-          value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
-      </div>
 
-       {!isEditing && (
-        <div className="admin-form-group">
-          <label className="admin-form-label">Contraseña *</label>
-          <input className="admin-form-input" type="password" placeholder="Mínimo 8 caracteres"
-            value={form.password} onChange={(e) => handleChange('password', e.target.value)} />
-        </div>
-      )}
+      <div className="admin-form-group">
+        <label className="admin-form-label">Correo electrónico *</label>
+        <input
+          className="admin-form-input"
+          type="email"
+          placeholder="Ej: maria@correo.com"
+          value={form.email}
+          onChange={(e) => handleChange('email', e.target.value)}
+        />
+      </div>
 
       <div className="admin-form-group">
         <label className="admin-form-label">Rol</label>
@@ -150,120 +148,44 @@ const UserFormModal = ({ user, onSave, onClose }) => {
             : 'Los emprendedores podrán gestionar su microtienda.'}
         </p>
       </div>
+
     </Modal>
   );
 };
 
-// --- Category Form Modal ---
-const CategoryFormModal = ({ category, onSave, onClose }) => {
-  const isEditing = !!category;
-  const [form, setForm] = useState({
-    id: category?.id || '',
-    name: category?.name || '',
-    icon: category?.icon || 'ShoppingBag',
-  });
-
-  const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
-
-  const handleSubmit = () => {
-    if (!form.name.trim()) return;
-    const id = form.id || form.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    onSave({ ...form, id });
-  };
-
-  const iconOptions = [
-    { value: 'Shirt', label: 'Camisa (Moda)' },
-    { value: 'Sparkles', label: 'Estrella (Belleza)' },
-    { value: 'Utensils', label: 'Cubiertos (Alimentos)' },
-    { value: 'Briefcase', label: 'Maletín (Servicios)' },
-    { value: 'Home', label: 'Casa (Hogar)' },
-    { value: 'Coffee', label: 'Café (Restaurantes)' },
-    { value: 'ShoppingBag', label: 'Bolsa (General)' },
-    { value: 'Heart', label: 'Corazón' },
-    { value: 'Star', label: 'Estrella' },
-    { value: 'Zap', label: 'Rayo' },
-  ];
+const PqrsDetailModal = ({ pqrs, onClose }) => {
+  if (!pqrs) return null;
 
   return (
     <Modal
-      title={isEditing ? 'Editar Categoría' : 'Crear Categoría'}
+      title={`PQR #${pqrs.id}`}
       onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="accent" onClick={handleSubmit}>
-            {isEditing ? 'Guardar Cambios' : 'Crear Categoría'}
-          </Button>
-        </>
-      }
+      footer={<Button variant="secondary" onClick={onClose}>Cerrar</Button>}
     >
       <div className="admin-form-group">
-        <label className="admin-form-label">Nombre de la categoría *</label>
-        <input className="admin-form-input" type="text" placeholder="Ej: Tecnología"
-          value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
-      </div>
-      {isEditing && (
-        <div className="admin-form-group">
-          <label className="admin-form-label">ID de categoría</label>
-          <input className="admin-form-input" type="text" value={form.id} disabled
-            style={{ opacity: 0.6, cursor: 'not-allowed' }} />
-          <p className="admin-form-hint">El ID no se puede cambiar una vez creado.</p>
-        </div>
-      )}
-      <div className="admin-form-group">
-        <label className="admin-form-label">Icono</label>
-        <select className="admin-form-select" value={form.icon}
-          onChange={(e) => handleChange('icon', e.target.value)}>
-          {iconOptions.map(opt => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-      </div>
-    </Modal>
-  );
-};
-
-// --- Business Form Modal (Admin creates businesses) ---
-const BusinessFormModal = ({ business, onSave, onClose }) => {
-  const isEditing = !!business;
-  const [form, setForm] = useState({
-    name: business?.name || '',
-    phone: business?.phone || '',
-  });
-
-  const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
-
-  const handleSubmit = () => {
-    if (!form.name.trim()) return;
-    onSave(form);
-  };
-
-  return (
-    <Modal
-      title={isEditing ? 'Editar Negocio' : 'Agregar Negocio'}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="accent" onClick={handleSubmit}>
-            {isEditing ? 'Guardar Cambios' : 'Crear Negocio'}
-          </Button>
-        </>
-      }
-    >
-      <div className="admin-form-group">
-        <label className="admin-form-label">Nombre del negocio *</label>
-        <input className="admin-form-input" type="text" placeholder="Ej: Tienda de María"
-          value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
+        <label className="admin-form-label">Tipo</label>
+        <p>{pqrs.type || 'No definido'}</p>
       </div>
       <div className="admin-form-group">
-        <label className="admin-form-label">Teléfono de contacto</label>
-        <input className="admin-form-input" type="tel" placeholder="+57 300 123 4567"
-          value={form.phone} onChange={(e) => handleChange('phone', e.target.value)} />
+        <label className="admin-form-label">Nombre</label>
+        <p>{pqrs.name || 'Sin nombre'}</p>
       </div>
-      <p className="admin-form-hint">
-        El emprendedor podrá completar el resto de su información desde su propio panel.
-      </p>
+      <div className="admin-form-group">
+        <label className="admin-form-label">Correo</label>
+        <p>{pqrs.email || 'Sin correo'}</p>
+      </div>
+      <div className="admin-form-group">
+        <label className="admin-form-label">Estado</label>
+        <p>{pqrs.status || 'Pendiente'}</p>
+      </div>
+      <div className="admin-form-group">
+        <label className="admin-form-label">Fecha</label>
+        <p>{pqrs.date || 'Sin fecha'}</p>
+      </div>
+      <div className="admin-form-group">
+        <label className="admin-form-label">Mensaje</label>
+        <p>{pqrs.message || 'Sin contenido'}</p>
+      </div>
     </Modal>
   );
 };
@@ -284,38 +206,37 @@ const [businessSearch, setBusinessSearch] = useState('');
 const [businessPage, setBusinessPage] = useState(1);
 const [userSearch, setUserSearch] = useState('');
 const [userPage, setUserPage] = useState(1);
-const [categorySearch, setCategorySearch] = useState('');
-const [categoryPage, setCategoryPage] = useState(1);
+const [pqrsSearch, setPqrsSearch] = useState('');
+const [pqrsPage, setPqrsPage] = useState(1);
 const ITEMS_PER_PAGE = 10;
   // Data states
   const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
   const [businesses, setBusinesses] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [pqrsItems, setPqrsItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Modal states
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-  const [showCategoryModal, setShowCategoryModal] = useState(false);
-  const [editingCategory, setEditingCategory] = useState(null);
-  const [showBusinessModal, setShowBusinessModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null); // { type, item }
+  const [confirmStatusChange, setConfirmStatusChange] = useState(null); // { type: 'product'|'business', item }
+  const [selectedPqrs, setSelectedPqrs] = useState(null);
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [productsData, usersData, businessData, categoriesData] = await Promise.all([
-          getProducts(),
+        const [productsData, usersData, businessData, pqrsData] = await Promise.all([
+          getProducts({ includeInactive: true }),
           getUsers(),
           getBusinesses(),
-          getCategories()
+          getPqrs(),
         ]);
         setProducts(productsData.map(p => ({ ...p, isActive: p.isActive !== false })));
         setUsers(usersData);
         setBusinesses(businessData.map(b => ({ ...b, isActive: b.isActive !== false })));
-        setCategories(categoriesData);
+        setPqrsItems(Array.isArray(pqrsData) ? pqrsData : []);
       } catch (error) {
         console.error("Error cargando datos:", error);
       } finally {
@@ -330,23 +251,48 @@ const ITEMS_PER_PAGE = 10;
   };
 
   // ---- PRODUCT ACTIONS ----
-  const toggleProductStatus = async (productId, currentStatus) => {
-    setProducts(products.map(p => p.id === productId ? { ...p, isActive: !currentStatus } : p));
-    await updateProductStatus(productId, !currentStatus);
+  const applyProductStatusChange = async (productId, currentStatus) => {
+    const nextState = !currentStatus;
+    try {
+      await updateAdminProductStatus(productId, nextState);
+      setProducts((prev) => prev.map((p) => (
+        p.id === productId
+          ? { ...p, isActive: nextState, hiddenByAdmin: !nextState, visibilitySource: !nextState ? 'admin' : null }
+          : p
+      )));
+      addToast(nextState ? 'Producto activado.' : 'Producto desactivado.', 'success');
+    } catch (error) {
+      addToast(error?.message || 'No se pudo actualizar el estado del producto.', 'error');
+    }
+  };
+
+  const requestToggleProductStatus = (product) => {
+    setConfirmStatusChange({ type: 'product', item: product });
   };
   // ---- USER ACTIONS ----
   const handleSaveUser = async (formData) => {
+    const payload = {
+      name: (formData.name || '').trim(),
+      email: (formData.email || '').trim(),
+      role: formData.role || 'comerciante',
+    };
     try {
       if (editingUser) {
-        await updateUser(editingUser.id, formData);
+        await updateUser(editingUser.id, payload);
         addToast('Usuario actualizado con éxito', 'success');
-        setUsers(prev => prev.map(u => u.id === editingUser.id ? { ...u, ...formData } : u));
+        setUsers(prev => prev.map(u => u.id === editingUser.id ? {
+          ...u,
+          ...payload,
+        } : u));
       } else {
-        const result = await createUser(formData);
+        const result = await createUser(payload);
         addToast(result.message || 'Usuario creado exitosamente', 'success');
         
         const newUserData = result.user || result.data || result;
-        const newUser = normalizeUser(newUserData) || { ...formData, id: result.id || Date.now() };
+        const newUser = normalizeUser(newUserData) || {
+          ...payload,
+          id: result.id || Date.now(),
+        };
         setUsers(prev => [...prev, newUser]);
       }
       setShowUserModal(false);
@@ -368,48 +314,36 @@ const ITEMS_PER_PAGE = 10;
     setConfirmDelete(null);
   };
 
-  // ---- BUSINESS ACTIONS ----
-  const handleSaveBusiness = async (formData) => {
-    const newBusiness = await addBusiness(formData);
-    setBusinesses(prev => [...prev, { ...formData, id: newBusiness.id, isActive: true }]);
-    setShowBusinessModal(false);
-  };
-
-  const handleToggleBusinessStatus = async (businessId, currentStatus) => {
-    setBusinesses(prev => prev.map(b => b.id === businessId ? { ...b, isActive: !currentStatus } : b));
-    await updateBusinessStatus(businessId, !currentStatus);
-  };
-
-  // ---- CATEGORY ACTIONS ----
-  const handleSaveCategory = async (formData) => {
-    if (editingCategory) {
-      await updateCategory(editingCategory.id, formData);
-      setCategories(prev => prev.map(c => c.id === editingCategory.id ? { ...c, ...formData } : c));
-    } else {
-      const newCat = await addCategory(formData);
-      setCategories(prev => [...prev, newCat]);
+  const applyBusinessStatusChange = async (businessId, currentStatus) => {
+    const nextState = !currentStatus;
+    try {
+      await updateBusinessStatus(businessId, nextState);
+      setBusinesses((prev) => prev.map((b) => (b.id === businessId ? { ...b, isActive: nextState } : b)));
+      addToast(nextState ? 'Negocio activado.' : 'Negocio suspendido.', 'success');
+    } catch (error) {
+      addToast(error?.message || 'No se pudo actualizar el estado del negocio.', 'error');
     }
-    setShowCategoryModal(false);
-    setEditingCategory(null);
   };
 
-  const handleEditCategory = (category) => {
-    setEditingCategory(category);
-    setShowCategoryModal(true);
+  const requestToggleBusinessStatus = (business) => {
+    setConfirmStatusChange({ type: 'business', item: business });
   };
 
-  const handleDeleteCategory = async () => {
-    if (!confirmDelete || confirmDelete.type !== 'category') return;
-    await deleteCategory(confirmDelete.item.id);
-    setCategories(prev => prev.filter(c => c.id !== confirmDelete.item.id));
-    setConfirmDelete(null);
+  const handleConfirmStatusChange = async () => {
+    if (!confirmStatusChange) return;
+    if (confirmStatusChange.type === 'product') {
+      await applyProductStatusChange(confirmStatusChange.item.id, confirmStatusChange.item.isActive);
+    }
+    if (confirmStatusChange.type === 'business') {
+      await applyBusinessStatusChange(confirmStatusChange.item.id, confirmStatusChange.item.isActive);
+    }
+    setConfirmStatusChange(null);
   };
 
   // ---- GENERIC DELETE HANDLER ----
   const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
     if (confirmDelete.type === 'user') await handleDeleteUser();
-    else if (confirmDelete.type === 'category') await handleDeleteCategory();
   };
 
   // ---- FILTERS ----
@@ -437,9 +371,9 @@ const paginatedProducts = filteredProducts.slice(
   if (!query) return true;
   const matchName = u.name?.toLowerCase().includes(query);
   const matchRole = u.role?.toLowerCase().includes(query);
-  const matchPhone = u.phone?.toLowerCase().includes(query);
-  const matchEmail = u.email?.toLowerCase().includes(query);
-  return matchName || matchRole || matchPhone || matchEmail;
+  const matchState = String(u.state ?? '').toLowerCase().includes(query)
+    || ((u.state === 1 ? 'activo' : 'inactivo').includes(query));
+  return matchName || matchRole || matchState;
 });
 
 const totalUserPages = Math.ceil(filteredUsers.length / ITEMS_PER_PAGE);
@@ -460,21 +394,55 @@ const paginatedBusinesses = filteredBusinesses.slice(
   (businessPage - 1) * ITEMS_PER_PAGE,
   businessPage * ITEMS_PER_PAGE
 );
-  const filteredCategories = categories.filter(c => {
-  const query = categorySearch.toLowerCase();
+const filteredPqrs = pqrsItems.filter((item) => {
+  const query = pqrsSearch.toLowerCase();
   if (!query) return true;
-  const matchName = c.name?.toLowerCase().includes(query);
-  const matchId = c.id?.toString().toLowerCase().includes(query);
-  return matchName || matchId;
+  return (
+    (item.type || '').toLowerCase().includes(query) ||
+    (item.name || '').toLowerCase().includes(query) ||
+    (item.email || '').toLowerCase().includes(query) ||
+    (item.status || '').toLowerCase().includes(query) ||
+    (item.message || '').toLowerCase().includes(query)
+  );
 });
 
-const totalCategoryPages = Math.ceil(filteredCategories.length / ITEMS_PER_PAGE);
-const paginatedCategories = filteredCategories.slice(
-  (categoryPage - 1) * ITEMS_PER_PAGE,
-  categoryPage * ITEMS_PER_PAGE
+const totalPqrsPages = Math.ceil(filteredPqrs.length / ITEMS_PER_PAGE);
+const paginatedPqrs = filteredPqrs.slice(
+  (pqrsPage - 1) * ITEMS_PER_PAGE,
+  pqrsPage * ITEMS_PER_PAGE
 );
+  if (loading) {
+    return (
+      <div className="admin-dashboard container" aria-live="polite" aria-busy="true">
+        <header className="admin-header">
+          <div>
+            <Skeleton width="260px" height="2rem" style={{ marginBottom: '0.5rem' }} />
+            <Skeleton width="240px" height="1rem" />
+          </div>
+          <Skeleton width="140px" height="2.2rem" borderRadius="var(--radius-full)" />
+        </header>
 
-  if (loading) return <div className="container" style={{ padding: '4rem 0', textAlign: 'center' }}>Cargando Panel de Administración...</div>;
+        <div className="admin-tabs">
+          {[1, 2, 3, 4].map((item) => (
+            <Skeleton key={item} width="150px" height="2.8rem" borderRadius="var(--radius-md)" />
+          ))}
+        </div>
+
+        <div className="admin-content card">
+          <div className="pane-header">
+            <Skeleton width="280px" height="1.7rem" style={{ marginBottom: '0.5rem' }} />
+            <Skeleton width="400px" height="1rem" />
+          </div>
+          <div style={{ marginTop: '1rem', marginBottom: '1rem' }}>
+            <Skeleton width="100%" height="2.8rem" borderRadius="var(--radius-full)" />
+          </div>
+          {[1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} width="100%" height="3rem" borderRadius="var(--radius-sm)" style={{ marginBottom: '0.75rem' }} />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-dashboard container">
@@ -484,7 +452,7 @@ const paginatedCategories = filteredCategories.slice(
           <p className="admin-subtitle">Gestión global de la plataforma</p>
         </div>
 
-       <Link to="/admin/metrics" className="admin-metrics-link">
+       <Link to="/administrador/metricas" className="admin-metrics-link">
   <BarChart3 size={18} /> Ver Métricas
 </Link>
       </header>
@@ -503,9 +471,9 @@ const paginatedCategories = filteredCategories.slice(
           onClick={() => setActiveTab('users')}>
           <Users size={18} /> Usuarios
         </button>
-        <button className={`tab-btn ${activeTab === 'categories' ? 'active' : ''}`}
-          onClick={() => setActiveTab('categories')}>
-          <Grid size={18} /> Categorías
+        <button className={`tab-btn ${activeTab === 'pqrs' ? 'active' : ''}`}
+          onClick={() => setActiveTab('pqrs')}>
+          <MessageSquare size={18} /> PQRs
         </button>
       </div>
 
@@ -558,14 +526,14 @@ const paginatedCategories = filteredCategories.slice(
               <td>${typeof product.price === 'number' ? product.price.toFixed(2) : product.price}</td>
               <td>
                 <span className={`status-badge ${product.isActive ? 'active' : 'inactive'}`}>
-                  {product.isActive ? 'Activo' : 'Pausado'}
+                  {product.isActive ? 'Activo' : (product.hiddenByAdmin ? 'Oculto por admin' : 'Pausado')}
                 </span>
               </td>
               <td>
                 <Button
                   variant={product.isActive ? "secondary" : "primary"}
                   size="sm"
-                  onClick={() => toggleProductStatus(product.id, product.isActive)}
+                  onClick={() => requestToggleProductStatus(product)}
                 >
                   {product.isActive ? <><Power size={14} /> Desactivar</> : <><Activity size={14} /> Activar</>}
                 </Button>
@@ -642,10 +610,6 @@ const paginatedCategories = filteredCategories.slice(
     <div className="pane-header">
       <h2>Manejo de Negocios (Emprendedores)</h2>
       <p>Administra las cuentas de los negocios registrados.</p>
-      <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
-        onClick={() => setShowBusinessModal(true)}>
-        <Plus size={16} /> Agregar Negocio
-      </Button>
     </div>
 
     {/* Barra de búsqueda + info */}
@@ -671,7 +635,7 @@ const paginatedCategories = filteredCategories.slice(
           <tr>
             <th>ID</th>
             <th>Nombre del Negocio</th>
-            <th>Teléfono</th>
+            <th>WhatsApp</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
@@ -681,7 +645,7 @@ const paginatedCategories = filteredCategories.slice(
             <tr key={business.id}>
               <td>#{business.id}</td>
               <td className="font-medium">{business.name}</td>
-              <td>{business.phone || 'N/A'}</td>
+              <td>{business.whatsapp || business.phone || 'N/A'}</td>
               <td>
                 <span className={`status-badge ${business.isActive ? 'active' : 'inactive'}`}>
                   {business.isActive ? 'Activo' : 'Suspendido'}
@@ -691,7 +655,7 @@ const paginatedCategories = filteredCategories.slice(
                 <Button
                   variant={business.isActive ? "secondary" : "primary"}
                   size="sm"
-                  onClick={() => handleToggleBusinessStatus(business.id, business.isActive)}
+                  onClick={() => requestToggleBusinessStatus(business)}
                 >
                   {business.isActive ? <><Power size={14} /> Suspender</> : <><Activity size={14} /> Activar</>}
                 </Button>
@@ -779,7 +743,7 @@ const paginatedCategories = filteredCategories.slice(
           value={userSearch}
           onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
           onSubmit={(e) => e.preventDefault()}
-          placeholder="Buscar por nombre, rol o correo..."
+          placeholder="Buscar por nombre, rol o estado..."
           isLocalSearch={true}
         />
       </div>
@@ -797,7 +761,6 @@ const paginatedCategories = filteredCategories.slice(
             <th>Nombre</th>
             <th>Rol</th>
             <th>Estado</th>
-            <th>Teléfono</th>
             <th>Acciones</th>
           </tr>
         </thead>
@@ -814,7 +777,6 @@ const paginatedCategories = filteredCategories.slice(
                   {user.state === 1 ? 'Activo' : 'Inactivo'}
                 </span>
               </td>
-              <td>{user.phone || 'N/A'}</td>
               <td>
                 <div className="admin-action-group">
                   <Button variant="secondary" size="sm" onClick={() => handleEditUser(user)}>
@@ -830,7 +792,7 @@ const paginatedCategories = filteredCategories.slice(
             </tr>
           ))}
           {paginatedUsers.length === 0 && (
-            <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+            <tr><td colSpan="5" style={{ textAlign: 'center', padding: '2rem' }}>
               {userSearch ? `No se encontraron usuarios para "${userSearch}"` : 'No hay usuarios registrados.'}
             </td></tr>
           )}
@@ -891,32 +853,27 @@ const paginatedCategories = filteredCategories.slice(
   </div>
 )}
 
-        {/* ======= CATEGORIES TAB ======= */}
-        {activeTab === 'categories' && (
+        {/* ======= PQRS TAB ======= */}
+        {activeTab === 'pqrs' && (
   <div className="tab-pane fade-in">
     <div className="pane-header">
-      <h2>Manejo de Categorías</h2>
-      <p>Administra las categorías de productos de la plataforma.</p>
-      <Button variant="accent" size="sm" style={{ marginTop: '1rem' }}
-        onClick={() => { setEditingCategory(null); setShowCategoryModal(true); }}>
-        <FolderPlus size={16} /> Agregar Categoría
-      </Button>
+      <h2>PQRS</h2>
+      <p>Visualiza las peticiones, quejas, reclamos y sugerencias enviadas por usuarios.</p>
     </div>
 
-    {/* Barra de búsqueda + info */}
     <div className="admin-products-toolbar">
       <div className="admin-products-search">
         <SearchBar
-          value={categorySearch}
-          onChange={(e) => { setCategorySearch(e.target.value); setCategoryPage(1); }}
+          value={pqrsSearch}
+          onChange={(e) => { setPqrsSearch(e.target.value); setPqrsPage(1); }}
           onSubmit={(e) => e.preventDefault()}
-          placeholder="Buscar por nombre o ID de categoría..."
+          placeholder="Buscar por tipo, nombre, correo o estado..."
           isLocalSearch={true}
         />
       </div>
       <span className="admin-products-info">
-        {filteredCategories.length} categoría{filteredCategories.length !== 1 ? 's' : ''} encontrada{filteredCategories.length !== 1 ? 's' : ''}
-        {categorySearch && ` para "${categorySearch}"`}
+        {filteredPqrs.length} PQR{filteredPqrs.length !== 1 ? 's' : ''} encontrada{filteredPqrs.length !== 1 ? 's' : ''}
+        {pqrsSearch && ` para "${pqrsSearch}"`}
       </span>
     </div>
 
@@ -925,56 +882,58 @@ const paginatedCategories = filteredCategories.slice(
         <thead>
           <tr>
             <th>ID</th>
-            <th>Icono</th>
-            <th>Nombre de Categoría</th>
+            <th>Tipo</th>
+            <th>Nombre</th>
+            <th>Correo</th>
+            <th>Estado</th>
+            <th>Fecha</th>
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
-          {paginatedCategories.map(category => (
-            <tr key={category.id}>
-              <td className="font-medium">{category.id}</td>
-              <td>{category.icon}</td>
-              <td className="capitalize">{category.name}</td>
+          {paginatedPqrs.map((item) => (
+            <tr key={item.id}>
+              <td>#{item.id}</td>
+              <td>{item.type || 'No definido'}</td>
+              <td className="font-medium">{item.name || 'Sin nombre'}</td>
+              <td>{item.email || 'Sin correo'}</td>
               <td>
-                <div className="admin-action-group">
-                  <Button variant="secondary" size="sm" onClick={() => handleEditCategory(category)}>
-                    <Pencil size={14} /> Editar
-                  </Button>
-                  <Button variant="secondary" size="sm"
-                    onClick={() => setConfirmDelete({ type: 'category', item: category })}
-                    style={{ color: '#dc2626' }}>
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
+                <span className={`status-badge ${(item.status || '').toLowerCase().includes('pendiente') ? 'inactive' : 'active'}`}>
+                  {item.status || 'Pendiente'}
+                </span>
+              </td>
+              <td>{item.date || 'Sin fecha'}</td>
+              <td>
+                <Button variant="secondary" size="sm" onClick={() => setSelectedPqrs(item)}>
+                  <Eye size={14} /> Ver PQR
+                </Button>
               </td>
             </tr>
           ))}
-          {paginatedCategories.length === 0 && (
-            <tr><td colSpan="4" style={{ textAlign: 'center', padding: '2rem' }}>
-              {categorySearch ? `No se encontraron categorías para "${categorySearch}"` : 'No hay categorías registradas.'}
+          {paginatedPqrs.length === 0 && (
+            <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
+              {pqrsSearch ? `No se encontraron PQRs para "${pqrsSearch}"` : 'No hay PQRs registradas.'}
             </td></tr>
           )}
         </tbody>
       </table>
     </div>
 
-    {/* Paginación */}
-    {totalCategoryPages > 1 && (
+    {totalPqrsPages > 1 && (
       <div className="admin-pagination">
         <button
           className="admin-page-btn nav-btn"
-          disabled={categoryPage === 1}
-          onClick={() => setCategoryPage(p => p - 1)}
+          disabled={pqrsPage === 1}
+          onClick={() => setPqrsPage((p) => p - 1)}
         >
           ← Anterior
         </button>
 
-        {Array.from({ length: totalCategoryPages }, (_, i) => i + 1)
-          .filter(page => {
-            if (totalCategoryPages <= 7) return true;
-            if (page === 1 || page === totalCategoryPages) return true;
-            if (Math.abs(page - categoryPage) <= 1) return true;
+        {Array.from({ length: totalPqrsPages }, (_, i) => i + 1)
+          .filter((page) => {
+            if (totalPqrsPages <= 7) return true;
+            if (page === 1 || page === totalPqrsPages) return true;
+            if (Math.abs(page - pqrsPage) <= 1) return true;
             return false;
           })
           .reduce((acc, page, idx, arr) => {
@@ -984,12 +943,12 @@ const paginatedCategories = filteredCategories.slice(
           }, [])
           .map((item, idx) =>
             item === '...' ? (
-              <span key={`dots-${idx}`} className="admin-pagination-info">...</span>
+              <span key={`pqrs-dots-${idx}`} className="admin-pagination-info">...</span>
             ) : (
               <button
                 key={item}
-                className={`admin-page-btn ${categoryPage === item ? 'active' : ''}`}
-                onClick={() => setCategoryPage(item)}
+                className={`admin-page-btn ${pqrsPage === item ? 'active' : ''}`}
+                onClick={() => setPqrsPage(item)}
               >
                 {item}
               </button>
@@ -998,14 +957,14 @@ const paginatedCategories = filteredCategories.slice(
 
         <button
           className="admin-page-btn nav-btn"
-          disabled={categoryPage === totalCategoryPages}
-          onClick={() => setCategoryPage(p => p + 1)}
+          disabled={pqrsPage === totalPqrsPages}
+          onClick={() => setPqrsPage((p) => p + 1)}
         >
           Siguiente →
         </button>
 
         <span className="admin-pagination-info">
-          Página {categoryPage} de {totalCategoryPages}
+          Página {pqrsPage} de {totalPqrsPages}
         </span>
       </div>
     )}
@@ -1018,20 +977,8 @@ const paginatedCategories = filteredCategories.slice(
         <UserFormModal
           user={editingUser}
           onSave={handleSaveUser}
+          addToast={addToast}
           onClose={() => { setShowUserModal(false); setEditingUser(null); }}
-        />
-      )}
-      {showCategoryModal && (
-        <CategoryFormModal
-          category={editingCategory}
-          onSave={handleSaveCategory}
-          onClose={() => { setShowCategoryModal(false); setEditingCategory(null); }}
-        />
-      )}
-      {showBusinessModal && (
-        <BusinessFormModal
-          onSave={handleSaveBusiness}
-          onClose={() => setShowBusinessModal(false)}
         />
       )}
       {confirmDelete && (
@@ -1040,6 +987,40 @@ const paginatedCategories = filteredCategories.slice(
           onConfirm={handleConfirmDelete}
           onCancel={() => setConfirmDelete(null)}
         />
+      )}
+      {confirmStatusChange && (
+        <Modal
+          title={
+            confirmStatusChange.item.isActive
+              ? (confirmStatusChange.type === 'business' ? 'Suspender negocio' : 'Desactivar producto')
+              : 'Activar'
+          }
+          onClose={() => setConfirmStatusChange(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmStatusChange(null)}>Cancelar</Button>
+              <Button variant="accent" onClick={handleConfirmStatusChange}>
+                {confirmStatusChange.item.isActive ? 'Si, continuar' : 'Si, activar'}
+              </Button>
+            </>
+          }
+        >
+          <p className="admin-confirm-text">
+            {confirmStatusChange.item.isActive ? (
+              <>
+                ¿Estás seguro de {confirmStatusChange.type === 'business' ? 'suspender' : 'desactivar'}{' '}
+                <strong>{confirmStatusChange.item.name || confirmStatusChange.item.title}</strong>?
+              </>
+            ) : (
+              <>
+                ¿Estás seguro de activar <strong>{confirmStatusChange.item.name || confirmStatusChange.item.title}</strong>?
+              </>
+            )}
+          </p>
+        </Modal>
+      )}
+      {selectedPqrs && (
+        <PqrsDetailModal pqrs={selectedPqrs} onClose={() => setSelectedPqrs(null)} />
       )}
     </div>
   );
