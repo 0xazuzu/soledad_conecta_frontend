@@ -108,6 +108,15 @@ function unwrapResults(json) {
   if (Array.isArray(json.result)) return json.result;  // Backend devuelve 'result' (singular)
   if (Array.isArray(json.results)) return json.results;
   if (Array.isArray(json.data)) return json.data;
+  if (Array.isArray(json.result?.items)) return json.result.items;
+  if (Array.isArray(json.result?.articles)) return json.result.articles;
+  if (Array.isArray(json.result?.products)) return json.result.products;
+  if (Array.isArray(json.results?.items)) return json.results.items;
+  if (Array.isArray(json.results?.articles)) return json.results.articles;
+  if (Array.isArray(json.results?.products)) return json.results.products;
+  if (Array.isArray(json.data?.items)) return json.data.items;
+  if (Array.isArray(json.data?.articles)) return json.data.articles;
+  if (Array.isArray(json.data?.products)) return json.data.products;
   if (Array.isArray(json.users)) return json.users;
   if (Array.isArray(json.usuarios)) return json.usuarios;
   if (Array.isArray(json.items)) return json.items;
@@ -295,10 +304,69 @@ export async function logoutFromApi() {
   return true;
 }
 
-async function apiGet(path) {
+/**
+ * POST /password-recovery/reset — solicita reset de contraseña (enviando código al correo)
+ * Si el correo no existe, backend devuelve 404 o error.
+ * Si existe, envía código por email y devuelve respuesta exitosa.
+ */
+export async function requestPasswordReset(email) {
+  const url = `${API_BASE}${ENDPOINTS.auth.resetPassword}`;
+  
+  if (import.meta.env.DEV) {
+    console.info('[api] POST', url, '- Solicitando reset password para:', email);
+  }
+  
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    if (import.meta.env.DEV) {
+      console.warn('[api] Respuesta no JSON:', text);
+    }
+  }
+  
+  if (import.meta.env.DEV) {
+    console.info('[api] Reset password response:', res.status, json);
+  }
+  
+  if (!res.ok) {
+    if (res.status === 404 || res.status === 400) {
+      const msg = json?.message || json?.error || 'El correo no está registrado en el sistema.';
+      throw new Error(msg);
+    }
+    if (res.status >= 500) {
+      throw new Error('El servidor no está disponible. Por favor intenta más tarde.');
+    }
+    const msg = json?.message || json?.error || `Error al procesar la recuperación (HTTP ${res.status}).`;
+    throw new Error(msg);
+  }
+  
+  return json;
+}
+
+async function apiGet(path, options = {}) {
+  const { allowAnonymousRetry = true, withAuth = true } = options;
   const url = path.startsWith('http') ? path : `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`;
   try {
-    const res = await fetch(url, { headers: getAuthHeaders() });
+    const authHeaders = withAuth ? getAuthHeaders() : {};
+    let res = await fetch(url, { headers: authHeaders });
+
+    // Si hay token vencido/invalidado, reintenta como público para no romper vistas abiertas.
+    if (
+      allowAnonymousRetry &&
+      authHeaders.Authorization &&
+      (res.status === 401 || res.status === 403)
+    ) {
+      res = await fetch(url);
+    }
+
     const text = await res.text();
     if (!res.ok) return null;
     if (text.trim().startsWith('<!')) return null;
@@ -485,10 +553,27 @@ function isBusinessPayload(raw) {
 }
 
 async function fetchArticleRows(includeInactive = false) {
-  const json = await apiGet(ENDPOINTS.articles.list);
+  const json = await apiGet(ENDPOINTS.articles.list, { withAuth: false, allowAnonymousRetry: false });
   if (json == null) return [];
   const rows = unwrapResults(json);
-  return rows.filter((a) => includeInactive || (a.state === 1 && Number(a.quantity) > 0));
+  return rows.filter((a) => {
+    if (includeInactive) return true;
+
+    const rawState = a.state ?? a.is_active ?? a.isActive ?? a.status;
+    const stateText = String(rawState ?? '').toLowerCase();
+    const isActive =
+      rawState === 1 ||
+      rawState === '1' ||
+      rawState === true ||
+      stateText === 'active' ||
+      stateText === 'activo';
+
+    const stockRaw = a.quantity ?? a.stock ?? a.available_quantity ?? a.inventory;
+    const stockNum = Number(stockRaw);
+    const hasStock = Number.isFinite(stockNum) ? stockNum > 0 : true;
+
+    return isActive && hasStock;
+  });
 }
 
 // ----------------------------------------
@@ -507,7 +592,7 @@ export const getProductsByBusiness = async (businessId, options = {}) => {
     return allProducts.filter((product) => product.businessId === id);
   }
 
-  const json = await apiGet(ENDPOINTS.businesses.products(id));
+  const json = await apiGet(ENDPOINTS.businesses.products(id), { withAuth: false, allowAnonymousRetry: false });
   if (json) {
     const rows = unwrapResults(json).filter((a) => options.includeInactive === true || (a.state === 1 && Number(a.quantity) > 0));
     const mapped = rows.map(normalizeArticle).filter(Boolean);

@@ -7,6 +7,7 @@ export const ENDPOINTS = {
   auth: {
     login: '/login',
     logout: '/logout',
+    resetPassword: '/password-recovery/reset',
   },
   users: {
     create: '/signup',

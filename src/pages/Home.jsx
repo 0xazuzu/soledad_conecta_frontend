@@ -183,7 +183,7 @@ const Home = () => {
           <div className="horizontal-scroll-container">
             {products.slice(0, 10).map(product => (
               <Link 
-                to={`/product/${product.id}`} 
+                to={`/producto/${product.id}`} 
                 key={product.id} 
                 className="scroll-product-card"
                 aria-label={`Ver detalles de ${product.title}`}
