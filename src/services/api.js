@@ -1509,15 +1509,67 @@ export const getPqrs = async () => {
   return new Promise((resolve) => setTimeout(() => resolve([...mockPqrs]), 500));
 };
 
+export const getPqrsAdmin = async (filters = {}) => {
+  try {
+    const url = new URL(`${API_BASE}${ENDPOINTS.pqrs.adminList}`);
+    
+    if (filters.status) {
+      url.searchParams.append('status', filters.status);
+    }
+    if (filters.type) {
+      url.searchParams.append('type', filters.type);
+    }
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('Error en getPqrsAdmin:', errorData.message || 'Error al obtener PQRSs');
+      return [];
+    }
+
+    const result = await response.json();
+    return Array.isArray(result.results) ? result.results : [];
+  } catch (error) {
+    console.error('Error en getPqrsAdmin:', error);
+    return [];
+  }
+};
+
 export const createPqrs = async (pqrsData) => {
-  return new Promise((resolve) => {
-    const newPqrs = {
+  try {
+    const response = await fetch(`${API_BASE}${ENDPOINTS.pqrs.send}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: pqrsData.type,
+        email: pqrsData.email,
+        description: pqrsData.message,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Error al enviar PQRS');
+    }
+
+    const result = await response.json();
+    return {
       ...pqrsData,
       id: Date.now(),
       date: new Date().toISOString().split('T')[0],
       status: 'Pendiente',
+      ...result,
     };
-    mockPqrs.push(newPqrs);
-    setTimeout(() => resolve(newPqrs), 300);
-  });
+  } catch (error) {
+    console.error('Error en createPqrs:', error);
+    throw error;
+  }
 };

@@ -88,9 +88,26 @@ const BusinessProfile = () => {
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : null;
 
+  const getWhatsAppNumber = () => {
+    const candidates = [
+      business?.whatsapp,
+      business?.phone,
+      business?.contact_number,
+      business?.contactNumber,
+      business?.socialMedia?.whatsapp,
+    ];
+
+    const valid = candidates
+      .map(value => String(value ?? '').trim())
+      .find(value => value.length > 0);
+
+    if (!valid) return null;
+    const digits = valid.replace(/\D/g, '');
+    return digits.length ? digits : null;
+  };
+
   const getWhatsAppLink = () => {
-    if (!business?.whatsapp) return null;
-    const phone = business.whatsapp.replace(/\D/g, '');
+    const phone = getWhatsAppNumber();
     if (!phone) return null;
     const text = encodeURIComponent(`Hola, vi su negocio "${business.name}" en la Vitrina Empresarial y me gustaría más información.`);
     return `https://wa.me/${phone}?text=${text}`;
@@ -209,6 +226,14 @@ const BusinessProfile = () => {
                   <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
                     WhatsApp
                   </a>
+                </div>
+              )}
+              {!whatsappLink && (
+                <div className="biz-contact-item biz-contact-item-muted">
+                  <div className="biz-contact-icon">
+                    <MessageCircle size={16} />
+                  </div>
+                  <span>Este negocio no tiene número de WhatsApp</span>
                 </div>
               )}
               {business.email && (

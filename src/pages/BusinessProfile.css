@@ -196,6 +196,14 @@
   text-decoration: underline;
 }
 
+.biz-contact-item-muted {
+  color: var(--text-secondary);
+}
+
+.biz-contact-item-muted span {
+  line-height: 1.35;
+}
+
 /* Social links */
 .biz-social-list {
   display: flex;

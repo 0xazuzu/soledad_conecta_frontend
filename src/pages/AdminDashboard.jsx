@@ -8,6 +8,7 @@ import {
   getUsers,
   getBusinesses,
   getPqrs,
+  getPqrsAdmin,
   createUser,
   normalizeUser,
   updateUser,
@@ -231,7 +232,7 @@ const ITEMS_PER_PAGE = 10;
           getProducts({ includeInactive: true }),
           getUsers(),
           getBusinesses(),
-          getPqrs(),
+          getPqrsAdmin(),
         ]);
         setProducts(productsData.map(p => ({ ...p, isActive: p.isActive !== false })));
         setUsers(usersData);

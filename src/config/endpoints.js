@@ -37,4 +37,8 @@ export const ENDPOINTS = {
     adminEnable: '/business/admin/enable',
     adminDisable: '/business/admin/disable',
   },
+  pqrs: {
+    send: '/pqrs/send',
+    adminList: '/pqrs/admin/list',
+  },
 };
