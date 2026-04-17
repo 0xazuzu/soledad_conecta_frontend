@@ -7,15 +7,20 @@ export const ENDPOINTS = {
   auth: {
     login: '/login',
     logout: '/logout',
+    forgotPassword: '/forgotPassword',
     resetPassword: '/password-recovery/reset',
+    updatePassword: '/resetPassword',
   },
   users: {
     create: '/signup',
     update: '/admin/user/edit',
     list: '/admin/user-list',
+    enable: (id) => `/admin/enable-user/${id}`,
+    disable: (id) => `/admin/disable-user/${id}`,
   },
   articles: {
     list: '/articles',
+    adminList: '/admin/article-list',
     byIdCandidates: (id) => [`/articles/${id}`, `/article/${id}`, `/products/${id}`],
   },
   businesses: {

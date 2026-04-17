@@ -24,11 +24,13 @@ const apiProxy = {
 export default defineConfig({
   plugins: [react()],
   server: {
+    middlewareMode: false,
     proxy: {
       '/api': apiProxy,
     },
   },
   preview: {
+    middlewareMode: false,
     proxy: {
       '/api': apiProxy,
     },

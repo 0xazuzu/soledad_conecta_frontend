@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import SearchBar from '../components/UI/SearchBar';
 import Button from '../components/UI/Button';
 import {
-  getProducts,
+  getProductsAdmin,
   getUsers,
   getBusinesses,
   getPqrs,
@@ -12,9 +12,9 @@ import {
   createUser,
   normalizeUser,
   updateUser,
-  deleteUser,
   updateAdminProductStatus,
   updateBusinessStatus,
+  toggleUserStatus,
 } from '../services/api';
 import {
   Package,
@@ -24,7 +24,6 @@ import {
   Activity,
   X,
   Pencil,
-  Trash2,
   BarChart3,
   UserPlus,
   MessageSquare,
@@ -50,48 +49,33 @@ const Modal = ({ title, onClose, children, footer }) => (
   </div>
 );
 
-const ConfirmModal = ({ message, itemName, onConfirm, onCancel }) => (
-  <Modal
-    title="Confirmar acción"
-    onClose={onCancel}
-    footer={
-      <>
-        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-        <Button variant="primary" onClick={onConfirm} style={{ backgroundColor: '#dc2626' }}>Eliminar</Button>
-      </>
-    }
-  >
-    <p className="admin-confirm-text">
-      ¿Estás seguro de que deseas eliminar <strong>{itemName}</strong>? Esta acción no se puede deshacer.
-    </p>
-  </Modal>
-);
-
-
 // --- User Form Modal ---
-const UserFormModal = ({ user, onSave, onClose, addToast }) => {
+const UserFormModal = ({ user, onSave, onClose }) => {
   const isEditing = !!user;
   const [form, setForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
-    role: user?.role || 'comerciante',
+    phone: user?.phone || '',
+    role: user?.role === 'administrador' ? 'Administrador' : 'Comerciante',
   });
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
   const handleSubmit = async () => {
+    setFormError('');
     if (!form.name.trim()) {
-      addToast('Por favor completa el nombre.', 'info');
+      setFormError('Por favor completa el nombre.');
       return;
     }
     if (!form.email.trim()) {
-      addToast('Por favor completa el correo.', 'info');
+      setFormError('Por favor completa el correo.');
       return;
     }
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
     if (!validEmail) {
-      addToast('Ingresa un correo valido.', 'info');
+      setFormError('Ingresa un correo valido.');
       return;
     }
     
@@ -100,7 +84,7 @@ const UserFormModal = ({ user, onSave, onClose, addToast }) => {
       await onSave(form);
       onClose();
     } catch (error) {
-      addToast('Ocurrió un error. Intenta nuevamente.', 'error');
+      setFormError(error?.message || 'Ocurrió un error. Intenta nuevamente.');
     } finally {
       setLoading(false);
     }
@@ -119,6 +103,20 @@ const UserFormModal = ({ user, onSave, onClose, addToast }) => {
         </>
       }
     >
+      {formError ? (
+        <div style={{
+          marginBottom: '1rem',
+          padding: '0.9rem 1rem',
+          borderRadius: '0.75rem',
+          background: 'rgba(239, 68, 68, 0.08)',
+          border: '1px solid rgba(239, 68, 68, 0.25)',
+          color: '#b91c1c',
+          fontSize: '0.95rem',
+          lineHeight: 1.5,
+        }} role="alert" aria-live="polite">
+          {formError}
+        </div>
+      ) : null}
       <div className="admin-form-group">
         <label className="admin-form-label">Nombre completo *</label>
         <input className="admin-form-input" type="text" placeholder="Ej: María García"
@@ -137,11 +135,22 @@ const UserFormModal = ({ user, onSave, onClose, addToast }) => {
       </div>
 
       <div className="admin-form-group">
+        <label className="admin-form-label">Teléfono</label>
+        <input
+          className="admin-form-input"
+          type="tel"
+          placeholder="Ej: 3001234567"
+          value={form.phone}
+          onChange={(e) => handleChange('phone', e.target.value)}
+        />
+      </div>
+
+      <div className="admin-form-group">
         <label className="admin-form-label">Rol</label>
         <select className="admin-form-select" value={form.role}
           onChange={(e) => handleChange('role', e.target.value)}>
-          <option value="comerciante">Comerciante</option>
-          <option value="administrador">Administrador</option>
+          <option value="Comerciante">Comerciante</option>
+          <option value="Administrador">Administrador</option>
         </select>
         <p className="admin-form-hint">
           {isEditing
@@ -157,35 +166,92 @@ const UserFormModal = ({ user, onSave, onClose, addToast }) => {
 const PqrsDetailModal = ({ pqrs, onClose }) => {
   if (!pqrs) return null;
 
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Sin fecha';
+    try {
+      return new Date(dateString).toLocaleDateString('es-CO', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return dateString;
+    }
+  };
+
+  const getTypeColor = (type) => {
+    const colors = {
+      'Petición': '#3b82f6',
+      'Queja': '#ef4444',
+      'Reclamo': '#f59e0b',
+      'Sugerencia': '#10b981',
+    };
+    return colors[type] || '#6b7280';
+  };
+
   return (
     <Modal
       title={`PQR #${pqrs.id}`}
       onClose={onClose}
       footer={<Button variant="secondary" onClick={onClose}>Cerrar</Button>}
     >
-      <div className="admin-form-group">
-        <label className="admin-form-label">Tipo</label>
-        <p>{pqrs.type || 'No definido'}</p>
-      </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Nombre</label>
-        <p>{pqrs.name || 'Sin nombre'}</p>
-      </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Correo</label>
-        <p>{pqrs.email || 'Sin correo'}</p>
-      </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Estado</label>
-        <p>{pqrs.status || 'Pendiente'}</p>
-      </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Fecha</label>
-        <p>{pqrs.date || 'Sin fecha'}</p>
-      </div>
-      <div className="admin-form-group">
-        <label className="admin-form-label">Mensaje</label>
-        <p>{pqrs.message || 'Sin contenido'}</p>
+      <div style={{ display: 'grid', gap: '1.5rem' }}>
+        {/* Tipo con color */}
+        <div style={{
+          padding: '1rem',
+          backgroundColor: getTypeColor(pqrs.type) + '15',
+          borderLeft: `4px solid ${getTypeColor(pqrs.type)}`,
+          borderRadius: '0.5rem',
+        }}>
+          <label style={{ fontSize: '0.875rem', fontWeight: '600', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.5rem' }}>Tipo</label>
+          <p style={{ fontSize: '1rem', fontWeight: '600', color: getTypeColor(pqrs.type), margin: 0 }}>{pqrs.type || 'No definido'}</p>
+        </div>
+
+        {/* Grid 2 columnas */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          {/* Correo */}
+          <div className="admin-form-group">
+            <label className="admin-form-label">Correo Electrónico</label>
+            <p style={{ fontSize: '0.95rem', color: '#3b82f6', wordBreak: 'break-all' }}>{pqrs.email || 'Sin correo'}</p>
+          </div>
+
+          {/* Estado */}
+          <div className="admin-form-group">
+            <label className="admin-form-label">Estado</label>
+            <span className={`status-badge ${(pqrs.status || '').toLowerCase().includes('recibida') ? 'inactive' : 'active'}`}
+              style={{ display: 'inline-block' }}>
+              {pqrs.status || 'Pendiente'}
+            </span>
+          </div>
+        </div>
+
+        {/* Fecha */}
+        <div className="admin-form-group">
+          <label className="admin-form-label">Fecha de Registro</label>
+          <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>{formatDate(pqrs.date)}</p>
+        </div>
+
+        {/* Descripción completa */}
+        <div className="admin-form-group">
+          <label className="admin-form-label">Descripción Detallada</label>
+          <div style={{
+            backgroundColor: 'var(--bg-color)',
+            padding: '1rem',
+            borderRadius: '0.5rem',
+            border: '1px solid var(--border-color)',
+            lineHeight: '1.6',
+            whiteSpace: 'pre-wrap',
+            wordWrap: 'break-word',
+            color: 'var(--text-primary)',
+            fontSize: '0.95rem',
+            maxHeight: '300px',
+            overflow: 'auto',
+          }}>
+            {pqrs.description || 'Sin descripción'}
+          </div>
+        </div>
       </div>
     </Modal>
   );
@@ -207,6 +273,7 @@ const [businessSearch, setBusinessSearch] = useState('');
 const [businessPage, setBusinessPage] = useState(1);
 const [userSearch, setUserSearch] = useState('');
 const [userPage, setUserPage] = useState(1);
+const [userStateFilter, setUserStateFilter] = useState('all'); // 'all', 'active', 'inactive'
 const [pqrsSearch, setPqrsSearch] = useState('');
 const [pqrsPage, setPqrsPage] = useState(1);
 const ITEMS_PER_PAGE = 10;
@@ -217,11 +284,21 @@ const ITEMS_PER_PAGE = 10;
   const [pqrsItems, setPqrsItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Función helper para obtener el tooltip del estado del producto
+  const getProductStatusTooltip = (product) => {
+    if (product.isActive) {
+      return 'Producto activo';
+    }
+    if (product.disabledByAdmin) {
+      return 'Deshabilitado por un administrador';
+    }
+    return 'Deshabilitado por el dueño del negocio';
+  };
+
   // Modal states
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null); // { type, item }
-  const [confirmStatusChange, setConfirmStatusChange] = useState(null); // { type: 'product'|'business', item }
+  const [confirmStatusChange, setConfirmStatusChange] = useState(null); // { type: 'product'|'business'|'user', item }
   const [selectedPqrs, setSelectedPqrs] = useState(null);
 
   useEffect(() => {
@@ -229,7 +306,7 @@ const ITEMS_PER_PAGE = 10;
       setLoading(true);
       try {
         const [productsData, usersData, businessData, pqrsData] = await Promise.all([
-          getProducts({ includeInactive: true }),
+          getProductsAdmin(),
           getUsers(),
           getBusinesses(),
           getPqrsAdmin(),
@@ -270,14 +347,25 @@ const ITEMS_PER_PAGE = 10;
   const requestToggleProductStatus = (product) => {
     setConfirmStatusChange({ type: 'product', item: product });
   };
+  const requestToggleUserStatus = (user) => {
+    setConfirmStatusChange({ type: 'user', item: user });
+  };
   // ---- USER ACTIONS ----
   const handleSaveUser = async (formData) => {
     const payload = {
       name: (formData.name || '').trim(),
       email: (formData.email || '').trim(),
-      role: formData.role || 'comerciante',
+      role: formData.role || 'Comerciante',
+      phone: (formData.phone || '').trim() || undefined,
     };
     try {
+      if (import.meta.env.DEV) {
+        console.info('[AdminDashboard] guardando usuario', {
+          mode: editingUser ? 'edit' : 'create',
+          payload,
+        });
+      }
+
       if (editingUser) {
         await updateUser(editingUser.id, payload);
         addToast('Usuario actualizado con éxito', 'success');
@@ -299,7 +387,9 @@ const ITEMS_PER_PAGE = 10;
       setShowUserModal(false);
       setEditingUser(null);
     } catch (error) {
-      addToast(error.message, 'error');
+      if (import.meta.env.DEV) {
+        console.error('[AdminDashboard] fallo guardando usuario', error);
+      }
       throw error;
     }
   };
@@ -308,11 +398,19 @@ const ITEMS_PER_PAGE = 10;
     setShowUserModal(true);
   };
 
-  const handleDeleteUser = async () => {
-    if (!confirmDelete || confirmDelete.type !== 'user') return;
-    await deleteUser(confirmDelete.item.id);
-    setUsers(prev => prev.filter(u => u.id !== confirmDelete.item.id));
-    setConfirmDelete(null);
+  const applyUserStatusChange = async (userId, currentStatus) => {
+    const nextState = !currentStatus;
+    try {
+      await toggleUserStatus(userId, nextState);
+      setUsers((prev) => prev.map((user) => (
+        user.id === userId
+          ? { ...user, state: nextState ? 1 : 0, isActive: nextState }
+          : user
+      )));
+      addToast(nextState ? 'Usuario activado.' : 'Usuario desactivado.', 'success');
+    } catch (error) {
+      addToast(error?.message || 'No se pudo actualizar el estado del usuario.', 'error');
+    }
   };
 
   const applyBusinessStatusChange = async (businessId, currentStatus) => {
@@ -338,13 +436,10 @@ const ITEMS_PER_PAGE = 10;
     if (confirmStatusChange.type === 'business') {
       await applyBusinessStatusChange(confirmStatusChange.item.id, confirmStatusChange.item.isActive);
     }
+    if (confirmStatusChange.type === 'user') {
+      await applyUserStatusChange(confirmStatusChange.item.id, confirmStatusChange.item.isActive);
+    }
     setConfirmStatusChange(null);
-  };
-
-  // ---- GENERIC DELETE HANDLER ----
-  const handleConfirmDelete = async () => {
-    if (!confirmDelete) return;
-    if (confirmDelete.type === 'user') await handleDeleteUser();
   };
 
   // ---- FILTERS ----
@@ -369,12 +464,16 @@ const paginatedProducts = filteredProducts.slice(
 );
   const filteredUsers = users.filter(u => {
   const query = userSearch.toLowerCase();
-  if (!query) return true;
-  const matchName = u.name?.toLowerCase().includes(query);
-  const matchRole = u.role?.toLowerCase().includes(query);
-  const matchState = String(u.state ?? '').toLowerCase().includes(query)
-    || ((u.state === 1 ? 'activo' : 'inactivo').includes(query));
-  return matchName || matchRole || matchState;
+  const matchSearch = !query || 
+    u.name?.toLowerCase().includes(query) || 
+    u.role?.toLowerCase().includes(query) ||
+    u.email?.toLowerCase().includes(query);
+  
+  const matchState = userStateFilter === 'all' || 
+    (userStateFilter === 'active' && u.state === 1) || 
+    (userStateFilter === 'inactive' && u.state === 0);
+  
+  return matchSearch && matchState;
 });
 
 const totalUserPages = Math.ceil(filteredUsers.length / ITEMS_PER_PAGE);
@@ -400,10 +499,9 @@ const filteredPqrs = pqrsItems.filter((item) => {
   if (!query) return true;
   return (
     (item.type || '').toLowerCase().includes(query) ||
-    (item.name || '').toLowerCase().includes(query) ||
+    (item.description || '').toLowerCase().includes(query) ||
     (item.email || '').toLowerCase().includes(query) ||
-    (item.status || '').toLowerCase().includes(query) ||
-    (item.message || '').toLowerCase().includes(query)
+    (item.status || '').toLowerCase().includes(query)
   );
 });
 
@@ -526,8 +624,12 @@ const paginatedPqrs = filteredPqrs.slice(
               <td className="capitalize">{product.category}</td>
               <td>${typeof product.price === 'number' ? product.price.toFixed(2) : product.price}</td>
               <td>
-                <span className={`status-badge ${product.isActive ? 'active' : 'inactive'}`}>
-                  {product.isActive ? 'Activo' : (product.hiddenByAdmin ? 'Oculto por admin' : 'Pausado')}
+                <span 
+                  className={`status-badge ${product.isActive ? 'active' : 'inactive'}`}
+                  data-tooltip={getProductStatusTooltip(product)}
+                  style={{ cursor: 'help', position: 'relative' }}
+                >
+                  {product.isActive ? 'Activo' : (product.disabledByAdmin ? 'Oculto por admin' : 'Pausado')}
                 </span>
               </td>
               <td>
@@ -744,7 +846,7 @@ const paginatedPqrs = filteredPqrs.slice(
           value={userSearch}
           onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
           onSubmit={(e) => e.preventDefault()}
-          placeholder="Buscar por nombre, rol o estado..."
+          placeholder="Buscar por nombre, email o rol..."
           isLocalSearch={true}
         />
       </div>
@@ -752,6 +854,31 @@ const paginatedPqrs = filteredPqrs.slice(
         {filteredUsers.length} usuario{filteredUsers.length !== 1 ? 's' : ''} encontrado{filteredUsers.length !== 1 ? 's' : ''}
         {userSearch && ` para "${userSearch}"`}
       </span>
+    </div>
+
+    {/* Filtro por estado */}
+    <div className="admin-state-filter" style={{ marginBottom: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+      <Button 
+        variant={userStateFilter === 'all' ? 'accent' : 'secondary'}
+        size="sm"
+        onClick={() => { setUserStateFilter('all'); setUserPage(1); }}
+      >
+        Todos ({users.length})
+      </Button>
+      <Button 
+        variant={userStateFilter === 'active' ? 'accent' : 'secondary'}
+        size="sm"
+        onClick={() => { setUserStateFilter('active'); setUserPage(1); }}
+      >
+        Activos ({users.filter(u => u.state === 1).length})
+      </Button>
+      <Button 
+        variant={userStateFilter === 'inactive' ? 'accent' : 'secondary'}
+        size="sm"
+        onClick={() => { setUserStateFilter('inactive'); setUserPage(1); }}
+      >
+        Suspendidos ({users.filter(u => u.state === 0).length})
+      </Button>
     </div>
 
     <div className="table-responsive">
@@ -771,11 +898,20 @@ const paginatedPqrs = filteredPqrs.slice(
               <td>#{user.id}</td>
               <td className="font-medium">{user.name}</td>
               <td>
-              <span className={`role-badge ${(user.role || 'comerciante').toLowerCase()}`}>{user.role}</span>
+                <span className={`role-badge ${(user.role || 'comerciante').toLowerCase()}`}>
+                  {user.role}
+                </span>
               </td>
               <td>
-                <span className={`status-badge ${user.state === 1 ? 'active' : 'inactive'}`}>
-                  {user.state === 1 ? 'Activo' : 'Inactivo'}
+                <span 
+                  className={`status-badge ${user.state === 1 ? 'active' : 'inactive'}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.5rem'
+                  }}
+                >
+                  {user.state === 1 ? 'Activo' : 'Suspendido'}
                 </span>
               </td>
               <td>
@@ -783,10 +919,13 @@ const paginatedPqrs = filteredPqrs.slice(
                   <Button variant="secondary" size="sm" onClick={() => handleEditUser(user)}>
                     <Pencil size={14} /> Editar
                   </Button>
-                  <Button variant="secondary" size="sm"
-                    onClick={() => setConfirmDelete({ type: 'user', item: user })}
-                    style={{ color: '#dc2626' }}>
-                    <Trash2 size={14} />
+                  <Button
+                    variant={user.isActive ? 'secondary' : 'primary'}
+                    size="sm"
+                    onClick={() => requestToggleUserStatus(user)}
+                    title={user.isActive ? 'Desactivar usuario' : 'Activar usuario'}
+                  >
+                    {user.isActive ? <><Power size={14} /> Desactivar</> : <><Activity size={14} /> Activar</>}
                   </Button>
                 </div>
               </td>
@@ -868,7 +1007,7 @@ const paginatedPqrs = filteredPqrs.slice(
           value={pqrsSearch}
           onChange={(e) => { setPqrsSearch(e.target.value); setPqrsPage(1); }}
           onSubmit={(e) => e.preventDefault()}
-          placeholder="Buscar por tipo, nombre, correo o estado..."
+          placeholder="Buscar por tipo, correo o estado..."
           isLocalSearch={true}
         />
       </div>
@@ -884,7 +1023,6 @@ const paginatedPqrs = filteredPqrs.slice(
           <tr>
             <th>ID</th>
             <th>Tipo</th>
-            <th>Nombre</th>
             <th>Correo</th>
             <th>Estado</th>
             <th>Fecha</th>
@@ -892,28 +1030,43 @@ const paginatedPqrs = filteredPqrs.slice(
           </tr>
         </thead>
         <tbody>
-          {paginatedPqrs.map((item) => (
-            <tr key={item.id}>
-              <td>#{item.id}</td>
-              <td>{item.type || 'No definido'}</td>
-              <td className="font-medium">{item.name || 'Sin nombre'}</td>
-              <td>{item.email || 'Sin correo'}</td>
-              <td>
-                <span className={`status-badge ${(item.status || '').toLowerCase().includes('pendiente') ? 'inactive' : 'active'}`}>
-                  {item.status || 'Pendiente'}
-                </span>
-              </td>
-              <td>{item.date || 'Sin fecha'}</td>
-              <td>
-                <Button variant="secondary" size="sm" onClick={() => setSelectedPqrs(item)}>
-                  <Eye size={14} /> Ver PQR
-                </Button>
-              </td>
-            </tr>
-          ))}
+          {paginatedPqrs.map((item) => {
+            const formatDate = (dateString) => {
+              if (!dateString) return 'Sin fecha';
+              try {
+                return new Date(dateString).toLocaleDateString('es-CO', {
+                  year: '2-digit',
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+              } catch {
+                return dateString;
+              }
+            };
+            return (
+              <tr key={item.id}>
+                <td>#{item.id}</td>
+                <td><strong>{item.type || 'No definido'}</strong></td>
+                <td style={{ fontSize: '0.9rem' }}>{item.email || 'Sin correo'}</td>
+                <td>
+                  <span className={`status-badge ${(item.status || '').toLowerCase().includes('recibida') ? 'inactive' : 'active'}`}>
+                    {item.status || 'Pendiente'}
+                  </span>
+                </td>
+                <td style={{ fontSize: '0.9rem' }}>{formatDate(item.date)}</td>
+                <td>
+                  <Button variant="secondary" size="sm" onClick={() => setSelectedPqrs(item)}>
+                    <Eye size={14} /> Ver
+                  </Button>
+                </td>
+              </tr>
+            );
+          })}
           {paginatedPqrs.length === 0 && (
-            <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
-              {pqrsSearch ? `No se encontraron PQRs para "${pqrsSearch}"` : 'No hay PQRs registradas.'}
+            <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+              {pqrsSearch ? `No se encontraron PQRs para "${pqrsSearch}"` : 'No hay PQRs registrados.'}
             </td></tr>
           )}
         </tbody>
@@ -978,30 +1131,24 @@ const paginatedPqrs = filteredPqrs.slice(
         <UserFormModal
           user={editingUser}
           onSave={handleSaveUser}
-          addToast={addToast}
           onClose={() => { setShowUserModal(false); setEditingUser(null); }}
-        />
-      )}
-      {confirmDelete && (
-        <ConfirmModal
-          itemName={confirmDelete.item.name || confirmDelete.item.title}
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setConfirmDelete(null)}
         />
       )}
       {confirmStatusChange && (
         <Modal
           title={
-            confirmStatusChange.item.isActive
-              ? (confirmStatusChange.type === 'business' ? 'Suspender negocio' : 'Desactivar producto')
-              : 'Activar'
+            confirmStatusChange.type === 'business'
+              ? (confirmStatusChange.item.isActive ? 'Suspender negocio' : 'Activar negocio')
+              : confirmStatusChange.type === 'product'
+                ? (confirmStatusChange.item.isActive ? 'Desactivar producto' : 'Activar producto')
+                : (confirmStatusChange.item.isActive ? 'Desactivar usuario' : 'Activar usuario')
           }
           onClose={() => setConfirmStatusChange(null)}
           footer={
             <>
               <Button variant="secondary" onClick={() => setConfirmStatusChange(null)}>Cancelar</Button>
               <Button variant="accent" onClick={handleConfirmStatusChange}>
-                {confirmStatusChange.item.isActive ? 'Si, continuar' : 'Si, activar'}
+                {confirmStatusChange.item.isActive ? 'Sí, desactivar' : 'Sí, activar'}
               </Button>
             </>
           }

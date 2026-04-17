@@ -129,6 +129,8 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
         }
       : { title: '', description: '', price: '', stock: '', category: '', images: [] }
   );
+  const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -159,13 +161,29 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
     });
   };
 
-  const handleSubmit = () => {
-    if (!form.title.trim() || !form.price || !form.category) return;
-    onSave({
-      ...form,
-      price: parseFloat(form.price) || 0,
-      stock: parseInt(form.stock, 10) || 0,
-    });
+  const handleSubmit = async () => {
+    setFormError('');
+    if (!form.title.trim() || !form.price || !form.category) {
+      setFormError('Completa el nombre, el precio y la categoría.');
+      return;
+    }
+    if (!isEditing && (!form.images || !form.images.some((img) => img?.file))) {
+      setFormError('Debes subir al menos una imagen para crear el producto.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await onSave({
+        ...form,
+        price: parseFloat(form.price) || 0,
+        stock: parseInt(form.stock, 10) || 0,
+      });
+    } catch (error) {
+      setFormError(error?.message || 'No se pudo guardar el producto.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -174,13 +192,21 @@ const ProductFormModal = ({ product, categories, onSave, onClose }) => {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button variant="accent" onClick={handleSubmit}>
-            {isEditing ? 'Guardar Cambios' : 'Crear Producto'}
+          <Button variant="secondary" onClick={onClose} disabled={loading}>Cancelar</Button>
+          <Button variant="accent" onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Guardando...' : (isEditing ? 'Guardar Cambios' : 'Crear Producto')}
           </Button>
         </>
       }
     >
+      {formError ? (
+        <div className="entre-form-alert" role="alert" aria-live="polite" style={{ marginBottom: '1rem' }}>
+          <div className="entre-form-alert-header">
+            <AlertCircle size={18} />
+            <span>{formError}</span>
+          </div>
+        </div>
+      ) : null}
       <div className="entre-form-group">
         <label className="entre-form-label">Nombre del producto *</label>
         <input className="entre-form-input" type="text" placeholder="Ej: Crema Hidratante Bio"
@@ -279,6 +305,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
   const isEditing = !!business;
   const isInitialSetup = !business;
   const [formErrors, setFormErrors] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     name: business?.name || '',
     sector: normalizeSector(business?.sector || ''),
@@ -321,7 +348,7 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
     });
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setFormErrors([]);
     const hasName = !!form.name.trim();
     const hasCategory = !!form.sector.trim();
@@ -354,21 +381,28 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
       return;
     }
 
-    onSave({
-      name: form.name.trim(),
-      sector: normalizeSector(form.sector),
-      description: form.description,
-      address: form.address,
-      whatsapp: form.whatsapp.trim(),
-      email: form.email.trim(),
-      socialMedia: {
-        instagram: form.instagram,
-        facebook: form.facebook,
-        tiktok: form.tiktok,
-      },
-      logo: form.logo,
-      imageUrl: form.logo?.[0]?.preview || '',
-    });
+    setLoading(true);
+    try {
+      await onSave({
+        name: form.name.trim(),
+        sector: normalizeSector(form.sector),
+        description: form.description,
+        address: form.address,
+        whatsapp: form.whatsapp.trim(),
+        email: form.email.trim(),
+        socialMedia: {
+          instagram: form.instagram,
+          facebook: form.facebook,
+          tiktok: form.tiktok,
+        },
+        logo: form.logo,
+        imageUrl: form.logo?.[0]?.preview || '',
+      });
+    } catch (error) {
+      setFormErrors([error?.message || 'No se pudo guardar el negocio.']);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -379,10 +413,10 @@ const BusinessFormModal = ({ business, onSave, onClose }) => {
       footer={
         <>
           {!isInitialSetup && (
-            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+            <Button variant="secondary" onClick={onClose} disabled={loading}>Cancelar</Button>
           )}
-          <Button variant="accent" onClick={handleSubmit}>
-            {isEditing ? 'Guardar Cambios' : 'Crear Negocio'}
+          <Button variant="accent" onClick={handleSubmit} disabled={loading}>
+            {loading ? 'Guardando...' : (isEditing ? 'Guardar Cambios' : 'Crear Negocio')}
           </Button>
         </>
       }
@@ -569,11 +603,6 @@ const EntrepreneurDashboard = () => {
 
   // ---- PRODUCT HANDLERS ----
   const handleSaveProduct = async (formData) => {
-    if (!editingProduct && (!formData.images || !formData.images.some((img) => img?.file))) {
-      addToast('Debes subir al menos una imagen para crear el producto.', 'error', 5000);
-      return;
-    }
-
     // Para la UI, usamos la primera imagen como imageUrl
     const imageUrl = formData.images && formData.images.length > 0 
       ? formData.images[0].preview 
@@ -602,7 +631,7 @@ const EntrepreneurDashboard = () => {
       setShowProductModal(false);
       setEditingProduct(null);
     } catch (error) {
-      addToast(error?.message || 'No se pudo guardar el producto.', 'error', 5000);
+      throw error;
     }
   };
 
@@ -669,7 +698,7 @@ const EntrepreneurDashboard = () => {
       }
       setShowBusinessModal(false);
     } catch (error) {
-      addToast(error?.message || 'No se pudo guardar el negocio.', 'error', 5000);
+      throw error;
     }
   };
 

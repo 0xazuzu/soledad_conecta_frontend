@@ -290,6 +290,10 @@
   font-size: 1rem;
 }
 
+.login-submit-secondary {
+  margin-top: 0;
+}
+
 .login-footer {
   margin: 1.65rem 0 0;
   text-align: center;

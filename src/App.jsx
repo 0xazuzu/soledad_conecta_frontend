@@ -1,11 +1,13 @@
 import React, { useEffect, useLayoutEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, matchPath } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, matchPath, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { useAppContext } from './context/AppContext';
+import { useTokenValidation } from './hooks/useTokenValidation';
 import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 import ToastContainer from './components/UI/ToastContainer';
 import CookieBanner from './components/UI/CookieBanner';
+import { AccountBlockedModal } from './components/UI/AccountBlockedModal';
 import { configureAnalytics, trackPageView } from './services/analytics';
 import { getBusinessById, getProductById } from './services/api';
 import Home from './pages/Home';
@@ -171,6 +173,61 @@ function AnalyticsTracker() {
   return null;
 }
 
+/**
+ * SessionValidator - Valida periódicamente el estado del token
+ * Detecta tokens expirados y usuarios suspendidos
+ */
+function SessionValidator() {
+  const { accountBlockedReason, handleAccountBlocked } = useTokenValidation();
+  return (
+    <AccountBlockedModal 
+      isOpen={!!accountBlockedReason} 
+      onLogout={handleAccountBlocked}
+    />
+  );
+}
+
+function isAdminRole(role) {
+  return ['admin', 'administrador'].includes(String(role || '').toLowerCase());
+}
+
+function isMerchantRole(role) {
+  return ['comerciante', 'emprendedor', 'entrepreneur'].includes(String(role || '').toLowerCase());
+}
+
+function RequireAuth({ children }) {
+  const { currentUser } = useAppContext();
+  const { pathname, search } = useLocation();
+
+  if (!currentUser) {
+    const next = encodeURIComponent(`${pathname}${search || ''}`);
+    return <Navigate to={`/iniciar-sesion?next=${next}`} replace />;
+  }
+
+  return children;
+}
+
+function RequireRole({ allow, children }) {
+  const { currentUser } = useAppContext();
+
+  if (!currentUser) {
+    return <Navigate to="/iniciar-sesion" replace />;
+  }
+
+  const isAllowed = allow(currentUser.role);
+  if (!isAllowed) {
+    if (isAdminRole(currentUser.role)) {
+      return <Navigate to="/administrador" replace />;
+    }
+    if (isMerchantRole(currentUser.role)) {
+      return <Navigate to="/emprendedor" replace />;
+    }
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
 function AppLayout() {
   const { pathname } = useLocation();
   const isLoginRoute = pathname === '/iniciar-sesion';
@@ -193,9 +250,36 @@ function AppLayout() {
           <Route path="/emprendimientos" element={<BusinessDirectory />} />
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/producto/:id" element={<ProductDetails />} />
-          <Route path="/administrador" element={<AdminDashboard />} />
-          <Route path="/emprendedor" element={<EntrepreneurDashboard />} />
-          <Route path="/administrador/metricas" element={<MetricsDashboard />} />
+          <Route
+            path="/administrador"
+            element={(
+              <RequireAuth>
+                <RequireRole allow={isAdminRole}>
+                  <AdminDashboard />
+                </RequireRole>
+              </RequireAuth>
+            )}
+          />
+          <Route
+            path="/emprendedor"
+            element={(
+              <RequireAuth>
+                <RequireRole allow={isMerchantRole}>
+                  <EntrepreneurDashboard />
+                </RequireRole>
+              </RequireAuth>
+            )}
+          />
+          <Route
+            path="/administrador/metricas"
+            element={(
+              <RequireAuth>
+                <RequireRole allow={isAdminRole}>
+                  <MetricsDashboard />
+                </RequireRole>
+              </RequireAuth>
+            )}
+          />
           <Route path="/pqrs" element={<Pqrs />} />
           <Route path="/negocio/:id" element={<BusinessProfile />} />
           <Route path="/seguridad" element={<Seguridad />} />
@@ -218,6 +302,7 @@ function App() {
         <ScrollToTop />
         <PageTitleManager />
         <AnalyticsTracker />
+        <SessionValidator />
         <AppLayout />
       </Router>
     </AppProvider>

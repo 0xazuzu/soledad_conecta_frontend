@@ -46,9 +46,10 @@ export const AppProvider = ({ children }) => {
   const [productsLoading, setProductsLoading] = useState(true);
   const [categories] = useState(mockCategories);
   const [toasts, setToasts] = useState([]);
+  const [toastSequence] = useState({ current: 0 });
 
   const addToast = (message, type = 'info', duration = 3000) => {
-    const id = Date.now();
+    const id = `${Date.now()}-${toastSequence.current += 1}`;
     setToasts(prev => [...prev, { id, message, type }]);
     setTimeout(() => {
       removeToast(id);
@@ -109,9 +110,11 @@ export const AppProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
-    const { user } = await loginWithPassword(email, password);
-    setCurrentUser(user);
-    return user;
+    const authResult = await loginWithPassword(email, password);
+    if (!authResult?.requiresPasswordChange) {
+      setCurrentUser(authResult.user);
+    }
+    return authResult;
   };
 
   const logout = async () => {

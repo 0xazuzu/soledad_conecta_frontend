@@ -10,6 +10,12 @@ import {
   normalizeCategoryId, 
   normalizeBusinessSector,
 } from '../config/normalizers';
+import { 
+  clearSession, 
+  isTokenExpired,
+  isUserSuspended,
+  getStoredSession,
+} from '../utils/authInterceptor';
 
 /** JWT payload (sin verificar firma; solo datos de sesión para la UI). */
 function decodeJwtPayload(token) {
@@ -61,6 +67,9 @@ export function normalizeSessionUser(json, token, fallbackEmail) {
   let raw =
     json?.user ??
     json?.data?.user ??
+    json?.data ??
+    json?.result?.user ??
+    json?.result ??
     json?.usuario ??
     json?.profile ??
     null;
@@ -77,7 +86,68 @@ export function normalizeSessionUser(json, token, fallbackEmail) {
     (typeof fallbackEmail === 'string' ? fallbackEmail.split('@')[0] : 'Usuario');
   const email = raw.email ?? json?.email ?? fallbackEmail ?? '';
   const role = mapApiRole(raw.role ?? raw.rol ?? raw.tipo ?? json?.role);
-  return { id, name, email, role };
+  const stateCandidate =
+    raw.state ??
+    json?.data?.state ??
+    json?.result?.state ??
+    json?.state ??
+    null;
+  const numericState = stateCandidate == null ? null : Number(stateCandidate);
+  const isActive = Number.isFinite(numericState) ? numericState === 1 : null;
+
+  return { id, name, email, role, state: numericState, isActive };
+}
+
+function extractExplicitActiveState(json, token) {
+  const payload = token ? decodeJwtPayload(token) : null;
+  const candidates = [
+    json?.user?.state,
+    json?.data?.user?.state,
+    json?.data?.state,
+    json?.result?.user?.state,
+    json?.result?.state,
+    json?.state,
+    payload?.state,
+  ];
+
+  for (const value of candidates) {
+    if (value == null) continue;
+    const numeric = Number(value);
+    if (Number.isFinite(numeric)) return numeric === 1;
+  }
+
+  return null;
+}
+
+function extractLoginType(json, token) {
+  const payload = token ? decodeJwtPayload(token) : null;
+  const candidates = [
+    json?.loginType,
+    json?.data?.loginType,
+    json?.result?.loginType,
+    json?.login_type,
+    json?.data?.login_type,
+    json?.result?.login_type,
+    json?.user?.loginType,
+    json?.data?.user?.loginType,
+    json?.result?.user?.loginType,
+    payload?.loginType,
+    payload?.login_type,
+  ];
+
+  const value = candidates.find((candidate) => candidate != null && String(candidate).trim() !== '');
+  return value == null ? null : String(value).trim();
+}
+
+function isPassCodeLoginType(value) {
+  return String(value || '').toLowerCase() === 'passcode';
+}
+
+function isSessionExplicitlyInactive(sessionData) {
+  if (!sessionData?.token) return false;
+  const user = sessionData.user ?? null;
+  const activeState = extractExplicitActiveState({ user }, sessionData.token);
+  return activeState === false;
 }
 export function normalizeUser(raw) {
   if (!raw) return null;
@@ -145,6 +215,35 @@ export function getAuthSession() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data?.token) return null;
+
+    const sessionLoginType = extractLoginType(data, data.token);
+    if (isPassCodeLoginType(sessionLoginType)) {
+      console.warn('[api:getAuthSession] Sesión con contraseña temporal detectada');
+      clearSession('PASSCODE_REQUIRED_ON_LOAD');
+      return null;
+    }
+
+    // Validación 1: Si el usuario está explícitamente inactivo, limpiar sesión
+    if (isSessionExplicitlyInactive(data)) {
+      console.warn('[api:getAuthSession] Usuario explícitamente inactivo');
+      clearAuthSession();
+      return null;
+    }
+
+    // Validación 2: Si el token está expirado, limpiar sesión
+    if (isTokenExpired(data.token)) {
+      console.warn('[api:getAuthSession] Token expirado');
+      clearSession('TOKEN_EXPIRED_ON_LOAD');
+      return null;
+    }
+
+    // Validación 3: Si el usuario está suspendido (state=0 en token), limpiar sesión
+    if (isUserSuspended(data.token)) {
+      console.warn('[api:getAuthSession] Usuario suspendido (state=0 en token)');
+      clearSession('USER_SUSPENDED_ON_LOAD');
+      return null;
+    }
+
     return data;
   } catch {
     return null;
@@ -200,7 +299,14 @@ export function translateLoginApiMessage(raw) {
   if (lower.includes('not found') && lower.includes('user')) {
     return 'No encontramos una cuenta con ese correo electrónico.';
   }
-  if (lower.includes('disabled') || lower.includes('inactive') || lower.includes('suspended')) {
+  if (
+    lower.includes('disabled') ||
+    lower.includes('inactive') ||
+    lower.includes('suspended') ||
+    lower.includes('inactivo') ||
+    lower.includes('deshabilitado') ||
+    lower.includes('desactivado')
+  ) {
     return 'Esta cuenta no está activa. Si necesitas ayuda, contacta al administrador.';
   }
   if (lower.includes('too many') || lower.includes('rate limit')) {
@@ -267,9 +373,37 @@ export async function loginWithPassword(email, password) {
   if (!token || typeof token !== 'string') {
     throw new Error('El servidor no devolvió un token válido');
   }
+
+  const loginType = extractLoginType(json, token);
+
+  const activeState = extractExplicitActiveState(json, token);
+  if (import.meta.env.DEV) {
+    console.info('[auth:login] state debug', {
+      responseState: json?.state ?? json?.data?.state ?? json?.result?.state ?? null,
+      userState: json?.user?.state ?? json?.data?.user?.state ?? json?.result?.user?.state ?? null,
+      tokenState: decodeJwtPayload(token)?.state ?? null,
+      detectedActiveState: activeState,
+    });
+  }
+  if (activeState === false) {
+    clearAuthSession();
+    throw new Error('Esta cuenta no está activa. Si necesitas ayuda, contacta al administrador.');
+  }
+
   const user = normalizeSessionUser(json, token, email);
+
+  if (user?.isActive === false) {
+    clearAuthSession();
+    throw new Error('Esta cuenta no está activa. Si necesitas ayuda, contacta al administrador.');
+  }
+
+  if (isPassCodeLoginType(loginType)) {
+    // Para contraseña temporal no se abre sesión completa aún.
+    return { token, user, loginType, requiresPasswordChange: true };
+  }
+
   saveAuthSession({ token, user });
-  return { token, user };
+  return { token, user, loginType, requiresPasswordChange: false };
 }
 
 /**
@@ -305,12 +439,11 @@ export async function logoutFromApi() {
 }
 
 /**
- * POST /password-recovery/reset — solicita reset de contraseña (enviando código al correo)
- * Si el correo no existe, backend devuelve 404 o error.
- * Si existe, envía código por email y devuelve respuesta exitosa.
+ * POST /forgotPassword — solicita código de contraseña temporal por correo.
+ * El backend valida si el correo existe en base de datos.
  */
 export async function requestPasswordReset(email) {
-  const url = `${API_BASE}${ENDPOINTS.auth.resetPassword}`;
+  const url = `${API_BASE}${ENDPOINTS.auth.forgotPassword}`;
   
   if (import.meta.env.DEV) {
     console.info('[api] POST', url, '- Solicitando reset password para:', email);
@@ -338,16 +471,55 @@ export async function requestPasswordReset(email) {
   
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) {
-      const msg = json?.message || json?.error || 'El correo no está registrado en el sistema.';
+      const msg = json?.error || json?.message || 'El correo no está registrado en el sistema.';
       throw new Error(msg);
     }
     if (res.status >= 500) {
       throw new Error('El servidor no está disponible. Por favor intenta más tarde.');
     }
-    const msg = json?.message || json?.error || `Error al procesar la recuperación (HTTP ${res.status}).`;
+    const msg = json?.error || json?.message || `Error al procesar la recuperación (HTTP ${res.status}).`;
     throw new Error(msg);
   }
   
+  return json;
+}
+
+/**
+ * PATCH /resetPassword — actualiza contraseña usando token autenticado.
+ */
+export async function updatePassword(pass1, pass2, tokenOverride = null) {
+  const url = `${API_BASE}${ENDPOINTS.auth.updatePassword}`;
+  const token = tokenOverride || getAuthToken();
+
+  if (!token) {
+    throw new Error('No hay sesión válida para actualizar la contraseña.');
+  }
+
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ pass1, pass2 }),
+  });
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    const msg =
+      json?.message ||
+      json?.error ||
+      `No se pudo actualizar la contraseña (HTTP ${res.status}).`;
+    throw new Error(msg);
+  }
+
   return json;
 }
 
@@ -358,20 +530,44 @@ async function apiGet(path, options = {}) {
     const authHeaders = withAuth ? getAuthHeaders() : {};
     let res = await fetch(url, { headers: authHeaders });
 
-    // Si hay token vencido/invalidado, reintenta como público para no romper vistas abiertas.
+    // Si obtiene 401/403 con token, significa que el token es inválido en backend
     if (
-      allowAnonymousRetry &&
       authHeaders.Authorization &&
       (res.status === 401 || res.status === 403)
     ) {
-      res = await fetch(url);
+      const session = getStoredSession();
+      
+      // Log detallado para debugging
+      if (import.meta.env.DEV) {
+        console.warn('[api:apiGet] Detectado 401/403 con token', {
+          status: res.status,
+          url,
+          tokenExists: !!session?.token,
+          tokenExpired: session?.token ? isTokenExpired(session.token) : null,
+          userSuspended: session?.token ? isUserSuspended(session.token) : null,
+        });
+      }
+      
+      // Limpiar sesión local - el token no es válido
+      clearSession(`HTTP_${res.status}_apiGet`);
+      
+      // Si allowAnonymousRetry está habilitado, reintenta sin autenticación
+      if (allowAnonymousRetry) {
+        res = await fetch(url);
+      } else {
+        // Si no se permite retry anónimo, retornar null
+        return null;
+      }
     }
 
     const text = await res.text();
     if (!res.ok) return null;
     if (text.trim().startsWith('<!')) return null;
     return JSON.parse(text);
-  } catch {
+  } catch (error) {
+    if (import.meta.env.DEV) {
+      console.error('[api:apiGet] Error:', error);
+    }
     return null;
   }
 }
@@ -381,8 +577,12 @@ export function normalizeArticle(raw) {
   if (!raw) return null;
   const businessId = raw.business_id ?? raw.businessId;
   const mainImageUrl = raw.mainImage?.image_url ?? raw.mainImage?.imageUrl ?? null;
+  
+  // Mapear disabled_by_admin del API (0 o 1)
+  const disabledByAdmin = raw.disabled_by_admin === 1 || raw.disabled_by_admin === true || raw.hidden_by_admin === true;
+  
   const hiddenByAdmin =
-    raw.hidden_by_admin === true ||
+    disabledByAdmin ||
     raw.hiddenByAdmin === true ||
     raw.admin_hidden === true ||
     raw.visibility_source === 'admin' ||
@@ -390,9 +590,14 @@ export function normalizeArticle(raw) {
   const visibilitySource = hiddenByAdmin
     ? 'admin'
     : (raw.visibility_source ?? raw.hidden_by ?? null);
+  
+  // El estado activo se determina SOLO por el campo state: 1 = activo, 0 = inactivo
+  const isActive = Number(raw.state) === 1;
+  
   return {
     id: raw.id,
     hiddenByAdmin,
+    disabledByAdmin,
     visibilitySource,
     title: raw.name ?? raw.title ?? '',
     description: raw.description ?? '',
@@ -401,7 +606,7 @@ export function normalizeArticle(raw) {
     businessId,
     sellerId: businessId,
     state: raw.state,
-    isActive: raw.state === 1 || raw.isActive !== false,
+    isActive,
     category: normalizeCategoryId(raw.category, 'services'),
     views: Number(raw.views ?? raw.view_count ?? raw.viewCount ?? raw.visits ?? 0) || 0,
     imageUrl: resolveMediaUrl(mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null),
@@ -582,6 +787,17 @@ async function fetchArticleRows(includeInactive = false) {
 
 export const getProducts = async (options = {}) => {
   const rows = await fetchArticleRows(options.includeInactive === true);
+  return rows.map(normalizeArticle).filter(Boolean);
+};
+
+/**
+ * Obtiene todos los productos desde el endpoint admin (/admin/article-list).
+ * Utilizado por el AdminDashboard para ver todos los artículos incluyendo inactivos.
+ */
+export const getProductsAdmin = async () => {
+  const json = await apiGet(ENDPOINTS.articles.adminList, { withAuth: true });
+  if (json == null) return [];
+  const rows = unwrapResults(json);
   return rows.map(normalizeArticle).filter(Boolean);
 };
 
@@ -1031,9 +1247,48 @@ export const updateUser = async (userId, data) => {
   };
 };
 
+const updateUserStatus = async (userId, isActive) => {
+  const id = Number(userId);
+  if (!id) {
+    throw new Error('No se recibió un identificador válido para cambiar el estado del usuario.');
+  }
+
+  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.users.enable(id) : ENDPOINTS.users.disable(id)}`;
+  const payload = { id, target_id: id, state: isActive ? 1 : 0 };
+
+  const res = await fetch(endpoint, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(
+      json?.message ||
+      json?.error ||
+      `No se pudo ${isActive ? 'activar' : 'desactivar'} el usuario (HTTP ${res.status}).`
+    );
+  }
+
+  return {
+    success: true,
+    user: json?.user ?? json?.data ?? json?.result ?? { id, state: isActive ? 1 : 0 },
+  };
+};
+
 export const deleteUser = async (userId) => {
-  await updateUser(userId, { state: 0 });
-  return { success: true };
+  return updateUserStatus(userId, false);
 };
 
 // ----------------------------------------
@@ -1403,42 +1658,111 @@ export const getMetrics = async () => {
 // ----------------------------------------
 
 export const createUser = async (userData) => {
-  const res = await fetch(`${API_BASE}${ENDPOINTS.users.create}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify(userData),
-  });
+  const endpoint = `${API_BASE}${ENDPOINTS.users.create}`;
+  const requestData = {
+    name: userData?.name ?? '',
+    email: userData?.email ?? '',
+    role: userData?.role ?? 'Comerciante',
+    phone: userData?.phone ?? undefined,
+    state: Number(userData?.state ?? 1),
+  };
 
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
+  const parseResponse = async (res) => {
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    return { res, json };
+  };
+
+  const fetchWithTimeout = async (options, timeoutMs = 15000) => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(endpoint, { ...options, signal: controller.signal });
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  };
+
+  let result = await parseResponse(
+    await fetchWithTimeout({
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify(requestData),
+    })
+  );
+
+  if (import.meta.env.DEV) {
+    console.info('[api:createUser] POST JSON', {
+      endpoint,
+      requestData,
+      status: result.res.status,
+      ok: result.res.ok,
+      response: result.json,
+    });
   }
 
-  if (!res.ok) {
-    throw new Error(json?.message || json?.error || `No se pudo crear el usuario (HTTP ${res.status}).`);
+  if (!result.res.ok && [400, 401, 403, 404, 405, 415, 422].includes(result.res.status)) {
+    const formData = new FormData();
+    Object.entries(requestData).forEach(([key, value]) => {
+      if (value != null && value !== '') {
+        formData.append(key, String(value));
+      }
+    });
+
+    result = await parseResponse(
+      await fetchWithTimeout({
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: formData,
+      })
+    );
+
+    if (import.meta.env.DEV) {
+      console.info('[api:createUser] POST FormData fallback', {
+        endpoint,
+        requestData,
+        status: result.res.status,
+        ok: result.res.ok,
+        response: result.json,
+      });
+    }
+  }
+
+  if (!result.res.ok) {
+    const statusMessage = result.res.status === 408
+      ? 'La solicitud tardó demasiado en responder.'
+      : `No se pudo crear el usuario (HTTP ${result.res.status}).`;
+    const error = new Error(result.json?.message || result.json?.error || statusMessage);
+    error.status = result.res.status;
+    error.endpoint = endpoint;
+    error.requestData = requestData;
+    error.responseData = result.json;
+    throw error;
   }
 
   return {
     success: true,
-    message: json?.message || 'Usuario creado correctamente.',
-    user: json?.user ?? json?.data ?? json?.result ?? {
+    message: result.json?.message || 'Usuario creado correctamente.',
+    user: result.json?.user ?? result.json?.data ?? result.json?.result ?? {
       id: Date.now(),
-      name: userData?.name ?? '',
-      role: userData?.role ?? 'comerciante',
-      state: Number(userData?.state ?? 1),
+      name: requestData.name,
+      role: requestData.role,
+      state: requestData.state,
+      phone: requestData.phone ?? '',
     },
   };
 };
 
 export const toggleUserStatus = async (userId, isActive) => {
-  await updateUser(userId, { state: isActive ? 1 : 0 });
-  return { success: true };
+  return updateUserStatus(userId, isActive);
 };
 
 // ----------------------------------------
@@ -1522,9 +1846,9 @@ export const getPqrsAdmin = async (filters = {}) => {
 
     const response = await fetch(url.toString(), {
       method: 'GET',
-      headers: {
+      headers: getAuthHeaders({
         'Content-Type': 'application/json',
-      },
+      }),
     });
 
     if (!response.ok) {

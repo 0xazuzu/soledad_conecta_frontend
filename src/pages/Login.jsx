@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogIn, AlertCircle, Eye, EyeOff, ShieldCheck, Store, ArrowLeft, CheckCircle } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { getAuthToken, requestPasswordReset } from '../services/api';
+import { getAuthSession, requestPasswordReset, updatePassword } from '../services/api';
 import Button from '../components/UI/Button';
 import Modal from '../components/UI/Modal';
 import './Login.css';
@@ -26,8 +26,14 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldError, setFieldError] = useState('');
-  const [errorModal, setErrorModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [requiresPasswordChange, setRequiresPasswordChange] = useState(false);
+  const [temporaryToken, setTemporaryToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordChangeError, setPasswordChangeError] = useState('');
+  const [passwordChangeSubmitting, setPasswordChangeSubmitting] = useState(false);
 
   // Recovery modal state
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
@@ -41,7 +47,7 @@ const Login = () => {
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
 
   useEffect(() => {
-    if (getAuthToken()) {
+    if (getAuthSession()) {
       const next = searchParams.get('next');
       navigate(next && next.startsWith('/') ? next : '/', { replace: true });
     }
@@ -50,14 +56,25 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFieldError('');
-    setErrorModal(null);
     if (!email.trim() || !password) {
       setFieldError('Completa el correo y la contraseña.');
       return;
     }
     setSubmitting(true);
     try {
-      const user = await login(email.trim(), password);
+      const authResult = await login(email.trim(), password);
+
+      if (authResult?.requiresPasswordChange) {
+        setRequiresPasswordChange(true);
+        setTemporaryToken(authResult.token || '');
+        setNewPassword('');
+        setConfirmPassword('');
+        setPasswordChangeError('');
+        addToast('Debes cambiar la contraseña temporal para continuar.', 'info');
+        return;
+      }
+
+      const user = authResult?.user;
       addToast(`¡Bienvenido de nuevo, ${user.name}!`, 'success');
       const next = searchParams.get('next');
       if (next && next.startsWith('/')) {
@@ -68,14 +85,46 @@ const Login = () => {
       else if (isMerchantRole(user.role)) navigate('/emprendedor', { replace: true });
       else navigate('/', { replace: true });
     } catch (err) {
-      addToast(friendlyLoginFailureMessage(err), 'error', 5000);
-      setErrorModal(friendlyLoginFailureMessage(err));
+      setFieldError(friendlyLoginFailureMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const closeErrorModal = () => setErrorModal(null);
+  const handlePasswordChangeSubmit = async (e) => {
+    e.preventDefault();
+    setPasswordChangeError('');
+
+    if (!newPassword || !confirmPassword) {
+      setPasswordChangeError('Llene los 2 campos de contraseña.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordChangeError('Las contraseñas no coinciden.');
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordChangeError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+
+    setPasswordChangeSubmitting(true);
+    try {
+      await updatePassword(newPassword, confirmPassword, temporaryToken);
+      addToast('Contraseña actualizada. Inicia sesión con tu nueva clave.', 'success');
+      setRequiresPasswordChange(false);
+      setTemporaryToken('');
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setPasswordChangeError(err instanceof Error ? err.message : 'No se pudo actualizar la contraseña.');
+    } finally {
+      setPasswordChangeSubmitting(false);
+    }
+  };
 
   const openRecoveryModal = () => {
     setRecoveryStep(1);
@@ -102,10 +151,8 @@ const Login = () => {
       try {
         await requestPasswordReset(recoveryEmail.trim());
         setRecoveryStep(2);
-        addToast('Código de verificación enviado a tu correo.', 'success', 5000);
       } catch (err) {
         setRecoveryError(err.message || 'Ocurrió un error. Intenta de nuevo.');
-        addToast(err.message || 'Error en recuperación de contraseña', 'error', 5000);
       } finally {
         setRecoverySubmitting(false);
       }
@@ -145,10 +192,8 @@ const Login = () => {
         // TODO: Call API to reset password with code + new password
         // For now, just show success
         setRecoveryStep(4);
-        addToast('¡Contraseña actualizada exitosamente!', 'success', 5000);
       } catch (err) {
         setRecoveryError(err.message || 'No se pudo actualizar la contraseña.');
-        addToast(err.message || 'Error al actualizar contraseña', 'error', 5000);
       } finally {
         setRecoverySubmitting(false);
       }
@@ -172,24 +217,6 @@ const Login = () => {
 
   return (
     <div className="login-page container">
-      <Modal
-        isOpen={!!errorModal}
-        onClose={closeErrorModal}
-        title="Problema al entrar"
-        footer={
-          <Button variant="accent" onClick={closeErrorModal} style={{ width: '100%' }}>
-            Entendido, volver a intentar
-          </Button>
-        }
-      >
-        <div className="login-modal-body-content">
-          <div className="login-modal-error-icon" style={{ color: '#ef4444', marginBottom: '1rem', display: 'flex', justifyContent: 'center' }}>
-            <AlertCircle size={48} />
-          </div>
-          <p style={{ textAlign: 'center', fontWeight: 500 }}>{errorModal}</p>
-        </div>
-      </Modal>
-
       <div className="login-layout">
         <aside className="login-brand-panel" aria-hidden>
           <p className="login-brand-kicker">Soledad Conecta</p>
@@ -215,83 +242,173 @@ const Login = () => {
             <div className="login-icon-wrap" aria-hidden>
               <LogIn size={28} />
             </div>
-            <h1 className="login-title">Iniciar sesión</h1>
+            <h1 className="login-title">{requiresPasswordChange ? 'Actualiza tu contraseña' : 'Iniciar sesión'}</h1>
             <p className="login-subtitle">
-              Accede con el correo y contraseña de tu cuenta en Soledad Conecta.
+              {requiresPasswordChange
+                ? 'Tu acceso fue con contraseña temporal. Crea una nueva para continuar.'
+                : 'Accede con el correo y contraseña de tu cuenta en Soledad Conecta.'}
             </p>
           </div>
 
-          <form className="login-form" onSubmit={handleSubmit} noValidate>
-            <div className="login-field-wrap">
-              <label className="login-label" htmlFor="login-email">Correo electrónico</label>
-              <input
-                id="login-email"
-                type="email"
-                name="email"
-                autoComplete="email"
-                className="login-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="tu@correo.com"
-                required
-                autoFocus
-                disabled={submitting}
-                aria-invalid={fieldError ? 'true' : 'false'}
-                aria-describedby={fieldError ? 'login-error-msg' : undefined}
-              />
-            </div>
-
-            <div className="login-field-wrap">
-              <label className="login-label" htmlFor="login-password">Contraseña</label>
-              <div className="password-input-wrapper">
+          {requiresPasswordChange ? (
+            <form className="login-form" onSubmit={handlePasswordChangeSubmit} noValidate>
+              <div className="login-field-wrap">
+                <label className="login-label" htmlFor="login-temp-email">Correo de la cuenta</label>
                 <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  autoComplete="current-password"
-                  className="login-input login-input-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  id="login-temp-email"
+                  type="email"
+                  className="login-input"
+                  value={email}
+                  disabled
+                  aria-readonly="true"
+                />
+              </div>
+
+              <div className="login-field-wrap">
+                <label className="login-label" htmlFor="login-new-password">Nueva contraseña</label>
+                <div className="password-input-wrapper">
+                  <input
+                    id="login-new-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    className="login-input login-input-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    autoFocus
+                    disabled={passwordChangeSubmitting}
+                    aria-invalid={passwordChangeError ? 'true' : 'false'}
+                    aria-describedby={passwordChangeError ? 'login-temp-pass-error' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    aria-label={showNewPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    disabled={passwordChangeSubmitting}
+                  >
+                    {showNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="login-field-wrap">
+                <label className="login-label" htmlFor="login-confirm-password">Confirmar nueva contraseña</label>
+                <input
+                  id="login-confirm-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  className="login-input"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
                   required
+                  disabled={passwordChangeSubmitting}
+                  aria-invalid={passwordChangeError ? 'true' : 'false'}
+                  aria-describedby={passwordChangeError ? 'login-temp-pass-error' : undefined}
+                />
+              </div>
+
+              {passwordChangeError ? (
+                <p id="login-temp-pass-error" className="login-error" role="alert" aria-live="polite">
+                  <AlertCircle size={16} /> {passwordChangeError}
+                </p>
+              ) : null}
+
+              <Button type="submit" variant="accent" className="login-submit" disabled={passwordChangeSubmitting}>
+                {passwordChangeSubmitting ? 'Actualizando...' : 'Actualizar contraseña'}
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="login-submit login-submit-secondary"
+                onClick={() => {
+                  setRequiresPasswordChange(false);
+                  setTemporaryToken('');
+                  setNewPassword('');
+                  setConfirmPassword('');
+                  setPasswordChangeError('');
+                }}
+                disabled={passwordChangeSubmitting}
+              >
+                Volver al inicio de sesión
+              </Button>
+            </form>
+          ) : (
+            <form className="login-form" onSubmit={handleSubmit} noValidate>
+              <div className="login-field-wrap">
+                <label className="login-label" htmlFor="login-email">Correo electrónico</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  className="login-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@correo.com"
+                  required
+                  autoFocus
                   disabled={submitting}
                   aria-invalid={fieldError ? 'true' : 'false'}
                   aria-describedby={fieldError ? 'login-error-msg' : undefined}
                 />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  disabled={submitting}
-                >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
               </div>
-            </div>
 
-            {fieldError ? (
-              <p id="login-error-msg" className="login-error" role="alert" aria-live="polite">
-                <AlertCircle size={16} /> {fieldError}
-              </p>
-            ) : null}
+              <div className="login-field-wrap">
+                <label className="login-label" htmlFor="login-password">Contraseña</label>
+                <div className="password-input-wrapper">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="current-password"
+                    className="login-input login-input-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    disabled={submitting}
+                    aria-invalid={fieldError ? 'true' : 'false'}
+                    aria-describedby={fieldError ? 'login-error-msg' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    disabled={submitting}
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+              </div>
 
-            <Button type="submit" variant="accent" className="login-submit" disabled={submitting}>
-              {submitting ? 'Entrando…' : 'Entrar'}
-            </Button>
-          </form>
+              {fieldError ? (
+                <p id="login-error-msg" className="login-error" role="alert" aria-live="polite">
+                  <AlertCircle size={16} /> {fieldError}
+                </p>
+              ) : null}
+
+              <Button type="submit" variant="accent" className="login-submit" disabled={submitting}>
+                {submitting ? 'Entrando…' : 'Entrar'}
+              </Button>
+            </form>
+          )}
 
           <div className="login-footer-section">
             <p className="login-footer">
               <Link to="/">← Volver a la vitrina</Link>
             </p>
-            <button 
-              type="button" 
-              className="login-forgot-password-link"
-              onClick={openRecoveryModal}
-            >
-              ¿Olvidaste tu contraseña?
-            </button>
+            {!requiresPasswordChange ? (
+              <button
+                type="button"
+                className="login-forgot-password-link"
+                onClick={openRecoveryModal}
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
