@@ -675,7 +675,7 @@ function normalizeAnalyticsSummary(raw) {
 }
 
 async function getAnalyticsSummary() {
-  const candidates = ['/admin/metrics', '/metrics', '/analytics/summary'];
+  const candidates = ['/analytics/get-report', '/admin/analytics/get-report', '/admin/metrics', '/metrics', '/analytics/summary'];
 
   for (const path of candidates) {
     const json = await apiGet(path);
@@ -795,10 +795,18 @@ export const getProducts = async (options = {}) => {
  * Utilizado por el AdminDashboard para ver todos los artículos incluyendo inactivos.
  */
 export const getProductsAdmin = async () => {
-  const json = await apiGet(ENDPOINTS.articles.adminList, { withAuth: true });
-  if (json == null) return [];
-  const rows = unwrapResults(json);
-  return rows.map(normalizeArticle).filter(Boolean);
+  const candidates = [ENDPOINTS.articles.adminList, ENDPOINTS.articles.adminListLegacy];
+
+  for (const path of candidates) {
+    const json = await apiGet(path, { withAuth: true });
+    if (json == null) continue;
+    const rows = unwrapResults(json);
+    if (rows.length) {
+      return rows.map(normalizeArticle).filter(Boolean);
+    }
+  }
+
+  return [];
 };
 
 export const getProductsByBusiness = async (businessId, options = {}) => {
@@ -1093,14 +1101,24 @@ export const updateAdminProductStatus = async (productId, isActive) => {
     throw new Error('No se recibió un identificador válido para cambiar el estado del producto.');
   }
 
-  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.products.adminEnable : ENDPOINTS.products.adminDisable}`;
+  const endpointCandidates = isActive
+    ? [
+      `${API_BASE}${ENDPOINTS.products.adminEnable}`,
+      `${API_BASE}/admin/business/manage/enable`,
+      `${API_BASE}${ENDPOINTS.products.adminEnableLegacy}`,
+    ]
+    : [
+      `${API_BASE}${ENDPOINTS.products.adminDisable}`,
+      `${API_BASE}/admin/business/manage/disable`,
+      `${API_BASE}${ENDPOINTS.products.adminDisableLegacy}`,
+    ];
   const payload = {
     article_id: id,
     product_id: id,
     id,
   };
 
-  const tryPatch = async (headers, body) => {
+  const tryPatch = async (endpoint, headers, body) => {
     const res = await fetch(endpoint, {
       method: 'PATCH',
       headers,
@@ -1118,32 +1136,42 @@ export const updateAdminProductStatus = async (productId, isActive) => {
     return { res, json, text };
   };
 
-  let result = await tryPatch(
-    {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    JSON.stringify(payload)
-  );
+  let lastError = null;
 
-  if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
-    const formData = new FormData();
-    formData.append('article_id', String(id));
-    formData.append('product_id', String(id));
-    formData.append('id', String(id));
-    result = await tryPatch(getAuthHeaders(), formData);
-  }
+  for (const endpoint of endpointCandidates) {
+    let result = await tryPatch(
+      endpoint,
+      {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      JSON.stringify(payload)
+    );
 
-  if (!result.res.ok) {
-    throw new Error(
+    if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
+      const formData = new FormData();
+      formData.append('article_id', String(id));
+      formData.append('product_id', String(id));
+      formData.append('id', String(id));
+      result = await tryPatch(endpoint, getAuthHeaders(), formData);
+    }
+
+    if (result.res.ok) {
+      return { success: true };
+    }
+
+    lastError = new Error(
       result.json?.message ||
       result.json?.error ||
       result.json?._error ||
       `No se pudo ${isActive ? 'activar' : 'desactivar'} el producto (HTTP ${result.res.status}).`
     );
+    if (result.res.status !== 404) {
+      throw lastError;
+    }
   }
 
-  return { success: true };
+  throw lastError || new Error('No se pudo cambiar el estado del producto. Endpoint no encontrado.');
 };
 
 export const searchProducts = async (query) => {
@@ -1177,23 +1205,32 @@ export const searchBusinesses = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
-  const res = await fetch(`${API_BASE}${ENDPOINTS.users.list}`, {
-    headers: getAuthHeaders(),
-  });
-
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('No autorizado. Inicia sesión nuevamente.');
-    }
-    throw new Error('No se pudo cargar la lista de usuarios.');
-  }
-
-  const text = await res.text();
+  const candidates = [ENDPOINTS.users.list, ENDPOINTS.users.listLegacy];
   let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    return [];
+
+  for (const path of candidates) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: getAuthHeaders(),
+    });
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        continue;
+      }
+      if (res.status === 401 || res.status === 403) {
+        throw new Error('No autorizado. Inicia sesión nuevamente.');
+      }
+      throw new Error('No se pudo cargar la lista de usuarios.');
+    }
+
+    const text = await res.text();
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      return [];
+    }
+
+    if (json) break;
   }
 
   if (!json) return [];
@@ -1219,32 +1256,47 @@ export const getUsers = async () => {
 };
 
 export const updateUser = async (userId, data) => {
-  const res = await fetch(`${API_BASE}${ENDPOINTS.users.update}`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify({ id: userId, ...data }),
-  });
+  const endpointCandidates = [
+    `${API_BASE}${ENDPOINTS.users.update(userId)}`,
+    `${API_BASE}/admin/edit-user/${userId}`,
+    `${API_BASE}${ENDPOINTS.users.updateLegacy}`,
+  ];
 
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
+  let lastError = null;
+
+  for (const endpoint of endpointCandidates) {
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({ id: userId, target_id: userId, ...data }),
+    });
+
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (res.ok) {
+      return {
+        success: true,
+        message: json?.message || 'Usuario actualizado correctamente.',
+        user: json?.user ?? json?.data ?? json?.result ?? { id: userId, ...data },
+      };
+    }
+
+    lastError = new Error(json?.message || json?.error || `No se pudo actualizar el usuario (HTTP ${res.status}).`);
+    if (res.status !== 404) {
+      throw lastError;
+    }
   }
 
-  if (!res.ok) {
-    throw new Error(json?.message || json?.error || `No se pudo actualizar el usuario (HTTP ${res.status}).`);
-  }
-
-  return {
-    success: true,
-    message: json?.message || 'Usuario actualizado correctamente.',
-    user: json?.user ?? json?.data ?? json?.result ?? { id: userId, ...data },
-  };
+  throw lastError || new Error('No se pudo actualizar el usuario. Endpoint no encontrado.');
 };
 
 const updateUserStatus = async (userId, isActive) => {
@@ -1253,38 +1305,55 @@ const updateUserStatus = async (userId, isActive) => {
     throw new Error('No se recibió un identificador válido para cambiar el estado del usuario.');
   }
 
-  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.users.enable(id) : ENDPOINTS.users.disable(id)}`;
+  const endpointCandidates = isActive
+    ? [
+      `${API_BASE}${ENDPOINTS.users.enable(id)}`,
+      `${API_BASE}${ENDPOINTS.users.enableLegacy(id)}`,
+    ]
+    : [
+      `${API_BASE}${ENDPOINTS.users.disable(id)}`,
+      `${API_BASE}${ENDPOINTS.users.disableLegacy(id)}`,
+    ];
   const payload = { id, target_id: id, state: isActive ? 1 : 0 };
 
-  const res = await fetch(endpoint, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    body: JSON.stringify(payload),
-  });
+  let lastError = null;
 
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
-  }
+  for (const endpoint of endpointCandidates) {
+    const res = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify(payload),
+    });
 
-  if (!res.ok) {
-    throw new Error(
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (res.ok) {
+      return {
+        success: true,
+        user: json?.user ?? json?.data ?? json?.result ?? { id, state: isActive ? 1 : 0 },
+      };
+    }
+
+    lastError = new Error(
       json?.message ||
       json?.error ||
       `No se pudo ${isActive ? 'activar' : 'desactivar'} el usuario (HTTP ${res.status}).`
     );
+    if (res.status !== 404) {
+      throw lastError;
+    }
   }
 
-  return {
-    success: true,
-    user: json?.user ?? json?.data ?? json?.result ?? { id, state: isActive ? 1 : 0 },
-  };
+  throw lastError || new Error('No se pudo cambiar el estado del usuario. Endpoint no encontrado.');
 };
 
 export const deleteUser = async (userId) => {
@@ -1533,13 +1602,23 @@ export const updateBusinessStatus = async (businessId, isActive) => {
     throw new Error('No se recibió un identificador válido para cambiar el estado del negocio.');
   }
 
-  const endpoint = `${API_BASE}${isActive ? ENDPOINTS.businesses.adminEnable : ENDPOINTS.businesses.adminDisable}`;
+  const endpointCandidates = isActive
+    ? [
+      `${API_BASE}${ENDPOINTS.businesses.adminEnable}`,
+      `${API_BASE}/admin/business/manage/enable`,
+      `${API_BASE}${ENDPOINTS.businesses.adminEnableLegacy}`,
+    ]
+    : [
+      `${API_BASE}${ENDPOINTS.businesses.adminDisable}`,
+      `${API_BASE}/admin/business/manage/disable`,
+      `${API_BASE}${ENDPOINTS.businesses.adminDisableLegacy}`,
+    ];
   const payload = {
     business_id: id,
     id,
   };
 
-  const tryPatch = async (headers, body) => {
+  const tryPatch = async (endpoint, headers, body) => {
     const res = await fetch(endpoint, {
       method: 'PATCH',
       headers,
@@ -1557,31 +1636,41 @@ export const updateBusinessStatus = async (businessId, isActive) => {
     return { res, json, text };
   };
 
-  let result = await tryPatch(
-    {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    JSON.stringify(payload)
-  );
+  let lastError = null;
 
-  if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
-    const formData = new FormData();
-    formData.append('business_id', String(id));
-    formData.append('id', String(id));
-    result = await tryPatch(getAuthHeaders(), formData);
-  }
+  for (const endpoint of endpointCandidates) {
+    let result = await tryPatch(
+      endpoint,
+      {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
+      JSON.stringify(payload)
+    );
 
-  if (!result.res.ok) {
-    throw new Error(
+    if (!result.res.ok && (result.res.status === 400 || result.res.status === 415)) {
+      const formData = new FormData();
+      formData.append('business_id', String(id));
+      formData.append('id', String(id));
+      result = await tryPatch(endpoint, getAuthHeaders(), formData);
+    }
+
+    if (result.res.ok) {
+      return { success: true };
+    }
+
+    lastError = new Error(
       result.json?.message ||
       result.json?.error ||
       result.json?._error ||
       `No se pudo ${isActive ? 'activar' : 'desactivar'} el negocio (HTTP ${result.res.status}).`
     );
+    if (result.res.status !== 404) {
+      throw lastError;
+    }
   }
 
-  return { success: true };
+  throw lastError || new Error('No se pudo cambiar el estado del negocio. Endpoint no encontrado.');
 };
 
 // ----------------------------------------
@@ -1835,30 +1924,39 @@ export const getPqrs = async () => {
 
 export const getPqrsAdmin = async (filters = {}) => {
   try {
-    const url = new URL(`${API_BASE}${ENDPOINTS.pqrs.adminList}`);
-    
-    if (filters.status) {
-      url.searchParams.append('status', filters.status);
-    }
-    if (filters.type) {
-      url.searchParams.append('type', filters.type);
+    const candidates = [ENDPOINTS.pqrs.adminList, ENDPOINTS.pqrs.adminListLegacy];
+
+    for (const path of candidates) {
+      const url = new URL(`${API_BASE}${path}`);
+
+      if (filters.status) {
+        url.searchParams.append('status', filters.status);
+      }
+      if (filters.type) {
+        url.searchParams.append('type', filters.type);
+      }
+
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: getAuthHeaders({
+          'Content-Type': 'application/json',
+        }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          continue;
+        }
+        const errorData = await response.json();
+        console.error('Error en getPqrsAdmin:', errorData.message || 'Error al obtener PQRSs');
+        return [];
+      }
+
+      const result = await response.json();
+      return Array.isArray(result.results) ? result.results : [];
     }
 
-    const response = await fetch(url.toString(), {
-      method: 'GET',
-      headers: getAuthHeaders({
-        'Content-Type': 'application/json',
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error('Error en getPqrsAdmin:', errorData.message || 'Error al obtener PQRSs');
-      return [];
-    }
-
-    const result = await response.json();
-    return Array.isArray(result.results) ? result.results : [];
+    return [];
   } catch (error) {
     console.error('Error en getPqrsAdmin:', error);
     return [];

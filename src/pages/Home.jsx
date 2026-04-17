@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { formatCOP } from '../services/api';
@@ -13,6 +13,7 @@ import {
   Home as HomeIcon, 
   Coffee, 
   ShoppingBag, 
+  ChevronLeft,
   ChevronRight,
   ArrowRight,
   Store,
@@ -42,6 +43,9 @@ const Home = () => {
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false);
+  const productStripRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   useEffect(() => {
     const hasVisited = localStorage.getItem('soledad-conecta-visited');
@@ -65,6 +69,61 @@ const Home = () => {
   const interested = products.slice(2, 3);
   const under40k = products.filter(p => p.price < 40000);
   const topSellers = products.slice(3, 4);
+
+  const recommendedProducts = useMemo(() => {
+    const shuffled = [...products];
+
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const randomIndex = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[i]];
+    }
+
+    return shuffled.slice(0, 10);
+  }, [products]);
+
+  const updateStripControls = () => {
+    const strip = productStripRef.current;
+
+    if (!strip) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+
+    const atStart = strip.scrollLeft <= 2;
+    const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
+
+    setCanScrollLeft(!atStart);
+    setCanScrollRight(!atEnd);
+  };
+
+  const scrollProductStrip = (direction) => {
+    const strip = productStripRef.current;
+
+    if (!strip) return;
+
+    const firstCard = strip.querySelector('.scroll-product-card');
+    const cardWidth = firstCard ? firstCard.getBoundingClientRect().width + 16 : 220;
+
+    strip.scrollBy({
+      left: direction * cardWidth * 2,
+      behavior: 'smooth',
+    });
+  };
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(updateStripControls);
+
+    return () => cancelAnimationFrame(frame);
+  }, [recommendedProducts]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updateStripControls);
+
+    return () => {
+      window.removeEventListener('resize', updateStripControls);
+    };
+  }, []);
 
   if (productsLoading) {
     return (
@@ -177,11 +236,31 @@ const Home = () => {
           <>
           {/* Horizontal Product Strip: Podría gustarte */}
         <section className="home-horizontal-section" aria-label="Productos recomendados">
-          <div className="section-header">
+          <div className="section-header home-recommended-header">
              <h2>Podría gustarte</h2>
+             <div className="home-strip-controls" aria-label="Navegación del carrusel de productos">
+              <button
+                type="button"
+                className="home-strip-arrow"
+                onClick={() => scrollProductStrip(-1)}
+                disabled={!canScrollLeft}
+                aria-label="Ver productos anteriores"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                className="home-strip-arrow"
+                onClick={() => scrollProductStrip(1)}
+                disabled={!canScrollRight}
+                aria-label="Ver productos siguientes"
+              >
+                <ChevronRight size={18} />
+              </button>
+             </div>
           </div>
-          <div className="horizontal-scroll-container">
-            {products.slice(0, 10).map(product => (
+          <div className="horizontal-scroll-container" ref={productStripRef} onScroll={updateStripControls}>
+            {recommendedProducts.map(product => (
               <Link 
                 to={`/producto/${product.id}`} 
                 key={product.id} 

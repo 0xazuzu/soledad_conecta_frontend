@@ -173,6 +173,41 @@
   margin-bottom: 3rem;
 }
 
+.home-recommended-header {
+  align-items: center;
+}
+
+.home-strip-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.home-strip-arrow {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.home-strip-arrow:hover:not(:disabled) {
+  border-color: var(--accent-yellow);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.home-strip-arrow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .horizontal-scroll-container {
   display: flex;
   gap: 1rem;
@@ -591,6 +626,18 @@
     flex-direction: column;
     gap: 0.5rem;
     align-items: flex-start;
+  }
+
+  .home-recommended-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .home-strip-arrow {
+    width: 2rem;
+    height: 2rem;
   }
 
   .home-state-card {
