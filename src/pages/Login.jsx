@@ -4,7 +4,6 @@ import { LogIn, AlertCircle, Eye, EyeOff, ShieldCheck, Store, ArrowLeft, CheckCi
 import { useAppContext } from '../context/AppContext';
 import { getAuthSession, requestPasswordReset, updatePassword } from '../services/api';
 import Button from '../components/UI/Button';
-import Modal from '../components/UI/Modal';
 import './Login.css';
 
 function friendlyLoginFailureMessage(err) {
@@ -35,8 +34,8 @@ const Login = () => {
   const [passwordChangeError, setPasswordChangeError] = useState('');
   const [passwordChangeSubmitting, setPasswordChangeSubmitting] = useState(false);
 
-  // Recovery modal state
-  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  // Recovery flow state
+  const [showRecoveryFlow, setShowRecoveryFlow] = useState(false);
   const [recoveryStep, setRecoveryStep] = useState(1); // 1: email, 2: verify code, 3: new password
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -133,7 +132,7 @@ const Login = () => {
     setRecoveryNewPassword('');
     setRecoveryConfirmPassword('');
     setRecoveryError('');
-    setShowRecoveryModal(true);
+    setShowRecoveryFlow(true);
   };
 
   const handleRecoverySubmit = async (e) => {
@@ -201,7 +200,7 @@ const Login = () => {
   };
 
   const closeRecoveryModal = () => {
-    setShowRecoveryModal(false);
+    setShowRecoveryFlow(false);
     setRecoveryStep(1);
     setRecoveryEmail('');
     setRecoveryCode('');
@@ -216,41 +215,277 @@ const Login = () => {
   };
 
   return (
-    <div className="login-page container">
-      <div className="login-layout">
-        <aside className="login-brand-panel" aria-hidden>
-          <p className="login-brand-kicker">Soledad Conecta</p>
-          <h2 className="login-brand-title">Conecta tu negocio con más personas</h2>
-          <p className="login-brand-copy">
-            Inicia sesión para administrar productos, responder solicitudes y hacer crecer tu presencia digital.
-          </p>
-
-          <ul className="login-brand-benefits">
-            <li>
-              <ShieldCheck size={18} />
-              <span>Acceso seguro y protegido</span>
-            </li>
-            <li>
+    <div className="login-page">
+      <div className="login-shell">
+        <header className="login-topbar">
+          <Link to="/" className="login-brand" aria-label="Soledad Conecta Inicio">
+            <span className="login-brand-mark" aria-hidden="true">
               <Store size={18} />
-              <span>Gestión centralizada de tu vitrina</span>
-            </li>
-          </ul>
-        </aside>
+            </span>
+            <span className="login-brand-wordmark">
+              <span className="login-brand-wordmark-light">Soledad</span>
+              <span className="login-brand-wordmark-strong">Conecta</span>
+            </span>
+          </Link>
+
+          <Link to="/" className="login-topbar-link">
+            Volver al sitio
+          </Link>
+        </header>
 
         <div className="login-card">
           <div className="login-card-header">
             <div className="login-icon-wrap" aria-hidden>
-              <LogIn size={28} />
+              <LogIn size={24} />
             </div>
+            <p className="login-kicker">Acceso privado</p>
             <h1 className="login-title">{requiresPasswordChange ? 'Actualiza tu contraseña' : 'Iniciar sesión'}</h1>
             <p className="login-subtitle">
               {requiresPasswordChange
                 ? 'Tu acceso fue con contraseña temporal. Crea una nueva para continuar.'
-                : 'Accede con el correo y contraseña de tu cuenta en Soledad Conecta.'}
+                : 'Ingresa con tu correo y contraseña para administrar tu cuenta y tu vitrina.'}
             </p>
+
+            <div className="login-trust-row" aria-hidden="true">
+              <span>
+                <ShieldCheck size={14} />
+                Acceso seguro
+              </span>
+              <span>
+                <Store size={14} />
+                Soledad Conecta
+              </span>
+            </div>
           </div>
 
-          {requiresPasswordChange ? (
+          {showRecoveryFlow ? (
+            <section className="login-recovery-panel" aria-labelledby="login-recovery-title">
+              <div className="login-recovery-header">
+                <div>
+                  <p className="login-kicker">Recuperación</p>
+                  <h2 id="login-recovery-title" className="login-recovery-title">
+                    {recoveryStep === 1
+                      ? 'Recuperar contraseña'
+                      : recoveryStep === 2
+                        ? 'Verificar código'
+                        : recoveryStep === 3
+                          ? 'Nueva contraseña'
+                          : 'Contraseña actualizada'}
+                  </h2>
+                </div>
+                {recoveryStep !== 4 ? (
+                  <button type="button" className="login-recovery-back" onClick={closeRecoveryModal}>
+                    <ArrowLeft size={16} /> Volver al login
+                  </button>
+                ) : null}
+              </div>
+
+              {recoveryStep === 1 && (
+                <div className="recovery-step-1">
+                  <p className="recovery-description">
+                    Ingresa tu correo electrónico y te enviaremos un código de verificación.
+                  </p>
+                  <form onSubmit={handleRecoverySubmit} noValidate>
+                    <div className="login-field-wrap">
+                      <label className="login-label" htmlFor="recovery-email">Correo electrónico</label>
+                      <input
+                        id="recovery-email"
+                        type="email"
+                        className="login-input"
+                        value={recoveryEmail}
+                        onChange={(e) => setRecoveryEmail(e.target.value)}
+                        placeholder="tu@correo.com"
+                        required
+                        autoFocus
+                        disabled={recoverySubmitting}
+                        aria-invalid={recoveryError ? 'true' : 'false'}
+                        aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
+                      />
+                    </div>
+
+                    {recoveryError && (
+                      <p id="recovery-error-msg" className="login-error" role="alert">
+                        <AlertCircle size={16} /> {recoveryError}
+                      </p>
+                    )}
+
+                    <div className="recovery-form-actions">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={closeRecoveryModal}
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        {recoverySubmitting ? 'Enviando...' : 'Enviar código'}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {recoveryStep === 2 && (
+                <div className="recovery-step-2">
+                  <p className="recovery-description">
+                    Ingresa el código de verificación que recibiste en <strong>{recoveryEmail}</strong>.
+                  </p>
+                  <form onSubmit={handleRecoverySubmit} noValidate>
+                    <div className="login-field-wrap">
+                      <label className="login-label" htmlFor="recovery-code">Código de verificación</label>
+                      <input
+                        id="recovery-code"
+                        type="text"
+                        className="login-input recovery-code-input"
+                        value={recoveryCode}
+                        onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                        placeholder="Ej: ABC123"
+                        required
+                        autoFocus
+                        disabled={recoverySubmitting}
+                        aria-invalid={recoveryError ? 'true' : 'false'}
+                        aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
+                      />
+                    </div>
+
+                    {recoveryError && (
+                      <p id="recovery-error-msg" className="login-error" role="alert">
+                        <AlertCircle size={16} /> {recoveryError}
+                      </p>
+                    )}
+
+                    <div className="recovery-form-actions">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={goBackRecovery}
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        <ArrowLeft size={16} /> Atrás
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        {recoverySubmitting ? 'Verificando...' : 'Verificar'}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {recoveryStep === 3 && (
+                <div className="recovery-step-3">
+                  <p className="recovery-description">
+                    Establece una nueva contraseña para tu cuenta.
+                  </p>
+                  <form onSubmit={handleRecoverySubmit} noValidate>
+                    <div className="login-field-wrap">
+                      <label className="login-label" htmlFor="recovery-password">Nueva contraseña</label>
+                      <div className="password-input-wrapper">
+                        <input
+                          id="recovery-password"
+                          type={recoveryShowPassword ? 'text' : 'password'}
+                          className="login-input login-input-password"
+                          value={recoveryNewPassword}
+                          onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                          placeholder="••••••••"
+                          required
+                          autoFocus
+                          disabled={recoverySubmitting}
+                          aria-invalid={recoveryError ? 'true' : 'false'}
+                          aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
+                        />
+                        <button
+                          type="button"
+                          className="password-toggle-btn"
+                          onClick={() => setRecoveryShowPassword(!recoveryShowPassword)}
+                          aria-label={recoveryShowPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          disabled={recoverySubmitting}
+                        >
+                          {recoveryShowPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="login-field-wrap">
+                      <label className="login-label" htmlFor="recovery-confirm">Confirmar contraseña</label>
+                      <input
+                        id="recovery-confirm"
+                        type={recoveryShowPassword ? 'text' : 'password'}
+                        className="login-input"
+                        value={recoveryConfirmPassword}
+                        onChange={(e) => setRecoveryConfirmPassword(e.target.value)}
+                        placeholder="••••••••"
+                        required
+                        disabled={recoverySubmitting}
+                        aria-invalid={recoveryError ? 'true' : 'false'}
+                        aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
+                      />
+                    </div>
+
+                    {recoveryError && (
+                      <p id="recovery-error-msg" className="login-error" role="alert">
+                        <AlertCircle size={16} /> {recoveryError}
+                      </p>
+                    )}
+
+                    <div className="recovery-form-actions">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={goBackRecovery}
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        <ArrowLeft size={16} /> Atrás
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        disabled={recoverySubmitting}
+                        style={{ flex: 1 }}
+                      >
+                        {recoverySubmitting ? 'Actualizando...' : 'Actualizar'}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {recoveryStep === 4 && (
+                <div className="recovery-step-success">
+                  <div className="recovery-success-icon">
+                    <CheckCircle size={48} />
+                  </div>
+                  <h3 className="recovery-success-title">¡Contraseña actualizada!</h3>
+                  <p className="recovery-success-message">
+                    Tu contraseña se ha cambiado exitosamente.
+                  </p>
+                  <p className="recovery-success-note">
+                    Ahora puedes ingresar con tu nueva contraseña.
+                  </p>
+                  <Button
+                    variant="accent"
+                    onClick={closeRecoveryModal}
+                    style={{ width: '100%' }}
+                  >
+                    Volver al login
+                  </Button>
+                </div>
+              )}
+            </section>
+          ) : requiresPasswordChange ? (
             <form className="login-form" onSubmit={handlePasswordChangeSubmit} noValidate>
               <div className="login-field-wrap">
                 <label className="login-label" htmlFor="login-temp-email">Correo de la cuenta</label>
@@ -396,234 +631,32 @@ const Login = () => {
             </form>
           )}
 
-          <div className="login-footer-section">
-            <p className="login-footer">
-              <Link to="/">← Volver a la vitrina</Link>
-            </p>
-            {!requiresPasswordChange ? (
-              <button
-                type="button"
-                className="login-forgot-password-link"
-                onClick={openRecoveryModal}
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            ) : null}
-          </div>
+          {!showRecoveryFlow ? (
+            <div className="login-footer-section">
+              <p className="login-footer">
+                <Link to="/">← Volver a la vitrina</Link>
+              </p>
+              {!requiresPasswordChange ? (
+                <button
+                  type="button"
+                  className="login-forgot-password-link"
+                  onClick={openRecoveryModal}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
+
+        <p className="login-legal">
+          Al continuar aceptas nuestros{' '}
+          <Link to="/terminos">términos</Link>,{' '}
+          <Link to="/privacidad">privacidad</Link> y{' '}
+          <Link to="/seguridad">seguridad</Link>.
+        </p>
       </div>
 
-      <Modal
-        isOpen={showRecoveryModal}
-        onClose={closeRecoveryModal}
-        title={recoveryStep === 1 ? 'Recuperar contraseña' : recoveryStep === 2 ? 'Verificar código' : recoveryStep === 3 ? 'Nueva contraseña' : 'Contraseña actualizada'}
-        showClose={recoveryStep === 4}
-      >
-        {recoveryStep === 1 && (
-          <div className="recovery-step-1">
-            <p className="recovery-description">
-              Ingresa tu correo electrónico y te enviaremos un código de verificación.
-            </p>
-            <form onSubmit={handleRecoverySubmit} noValidate>
-              <div className="login-field-wrap">
-                <label className="login-label" htmlFor="recovery-email">Correo electrónico</label>
-                <input
-                  id="recovery-email"
-                  type="email"
-                  className="login-input"
-                  value={recoveryEmail}
-                  onChange={(e) => setRecoveryEmail(e.target.value)}
-                  placeholder="tu@correo.com"
-                  required
-                  autoFocus
-                  disabled={recoverySubmitting}
-                  aria-invalid={recoveryError ? 'true' : 'false'}
-                  aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
-                />
-              </div>
-
-              {recoveryError && (
-                <p id="recovery-error-msg" className="login-error" role="alert">
-                  <AlertCircle size={16} /> {recoveryError}
-                </p>
-              )}
-
-              <div className="recovery-form-actions">
-                <Button 
-                  type="button" 
-                  variant="secondary" 
-                  onClick={closeRecoveryModal}
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  Cancelar
-                </Button>
-                <Button 
-                  type="submit" 
-                  variant="accent" 
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  {recoverySubmitting ? 'Enviando...' : 'Enviar código'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {recoveryStep === 2 && (
-          <div className="recovery-step-2">
-            <p className="recovery-description">
-              Ingresa el código de verificación que recibiste en <strong>{recoveryEmail}</strong>.
-            </p>
-            <form onSubmit={handleRecoverySubmit} noValidate>
-              <div className="login-field-wrap">
-                <label className="login-label" htmlFor="recovery-code">Código de verificación</label>
-                <input
-                  id="recovery-code"
-                  type="text"
-                  className="login-input recovery-code-input"
-                  value={recoveryCode}
-                  onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
-                  placeholder="Ej: ABC123"
-                  required
-                  autoFocus
-                  disabled={recoverySubmitting}
-                  aria-invalid={recoveryError ? 'true' : 'false'}
-                  aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
-                />
-              </div>
-
-              {recoveryError && (
-                <p id="recovery-error-msg" className="login-error" role="alert">
-                  <AlertCircle size={16} /> {recoveryError}
-                </p>
-              )}
-
-              <div className="recovery-form-actions">
-                <Button 
-                  type="button" 
-                  variant="secondary" 
-                  onClick={goBackRecovery}
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  <ArrowLeft size={16} /> Atrás
-                </Button>
-                <Button 
-                  type="submit" 
-                  variant="accent" 
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  {recoverySubmitting ? 'Verificando...' : 'Verificar'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {recoveryStep === 3 && (
-          <div className="recovery-step-3">
-            <p className="recovery-description">
-              Establece una nueva contraseña para tu cuenta.
-            </p>
-            <form onSubmit={handleRecoverySubmit} noValidate>
-              <div className="login-field-wrap">
-                <label className="login-label" htmlFor="recovery-password">Nueva contraseña</label>
-                <div className="password-input-wrapper">
-                  <input
-                    id="recovery-password"
-                    type={recoveryShowPassword ? 'text' : 'password'}
-                    className="login-input login-input-password"
-                    value={recoveryNewPassword}
-                    onChange={(e) => setRecoveryNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    autoFocus
-                    disabled={recoverySubmitting}
-                    aria-invalid={recoveryError ? 'true' : 'false'}
-                    aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
-                  />
-                  <button
-                    type="button"
-                    className="password-toggle-btn"
-                    onClick={() => setRecoveryShowPassword(!recoveryShowPassword)}
-                    aria-label={recoveryShowPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    disabled={recoverySubmitting}
-                  >
-                    {recoveryShowPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="login-field-wrap">
-                <label className="login-label" htmlFor="recovery-confirm">Confirmar contraseña</label>
-                <input
-                  id="recovery-confirm"
-                  type={recoveryShowPassword ? 'text' : 'password'}
-                  className="login-input"
-                  value={recoveryConfirmPassword}
-                  onChange={(e) => setRecoveryConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  disabled={recoverySubmitting}
-                  aria-invalid={recoveryError ? 'true' : 'false'}
-                  aria-describedby={recoveryError ? 'recovery-error-msg' : undefined}
-                />
-              </div>
-
-              {recoveryError && (
-                <p id="recovery-error-msg" className="login-error" role="alert">
-                  <AlertCircle size={16} /> {recoveryError}
-                </p>
-              )}
-
-              <div className="recovery-form-actions">
-                <Button 
-                  type="button" 
-                  variant="secondary" 
-                  onClick={goBackRecovery}
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  <ArrowLeft size={16} /> Atrás
-                </Button>
-                <Button 
-                  type="submit" 
-                  variant="accent" 
-                  disabled={recoverySubmitting}
-                  style={{ flex: 1 }}
-                >
-                  {recoverySubmitting ? 'Actualizando...' : 'Actualizar'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {recoveryStep === 4 && (
-          <div className="recovery-step-success">
-            <div className="recovery-success-icon">
-              <CheckCircle size={48} />
-            </div>
-            <h3 className="recovery-success-title">¡Contraseña actualizada!</h3>
-            <p className="recovery-success-message">
-              Tu contraseña se ha cambiado exitosamente.
-            </p>
-            <p className="recovery-success-note">
-              Ahora puedes ingresar con tu nueva contraseña.
-            </p>
-            <Button 
-              variant="accent" 
-              onClick={closeRecoveryModal}
-              style={{ width: '100%' }}
-            >
-              Volver al login
-            </Button>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

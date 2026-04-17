@@ -3,22 +3,22 @@
    ============================================= */
 
 .navbar-container {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.96) 100%);
-  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  background: linear-gradient(180deg, var(--surface-overlay) 0%, color-mix(in srgb, var(--surface-color) 94%, transparent) 100%);
+  border-bottom: 1px solid var(--border-subtle);
   position: sticky;
   top: 0;
   z-index: 100;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 6px 20px rgba(29, 41, 74, 0.05);
+  box-shadow: 0 8px 24px rgba(29, 41, 74, 0.06);
 }
 
 [data-theme='dark'] .navbar-container {
-  background: linear-gradient(180deg, rgba(12, 16, 33, 0.92) 0%, rgba(12, 16, 33, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(12, 16, 33, 0.88) 0%, rgba(12, 16, 33, 0.96) 100%);
 }
 
 [data-theme='light'] .navbar-container {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.94) 100%);
 }
 
 .nav-content {
@@ -77,8 +77,8 @@
   margin-right: auto;
   padding: 0.2rem;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--bg-color) 50%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 74%, transparent);
+  border: 1px solid var(--border-subtle);
 }
 
 .nav-link {
@@ -141,14 +141,14 @@
   padding: 0.35rem 0.6rem;
   margin-left: auto; /* Pushes itself to the right side */
   margin-right: 0.5rem;
-  background: color-mix(in srgb, var(--surface-color) 50%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 70%, transparent);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.04);
 }
 [data-theme="dark"] .nav-dashboard-mode {
-  border: 1px solid color-mix(in srgb, var(--border-color) 30%, transparent);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .dashboard-indicator {
@@ -209,10 +209,10 @@
   top: 100%;
   left: 50%;
   transform: translateX(-50%) translateY(10px);
-  background-color: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface-color));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
   min-width: 220px;
   padding: 0.5rem;
   opacity: 0;
@@ -633,7 +633,7 @@ a.user-menu-btn-link:visited {
 .nav-mobile-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay-color);
   z-index: 900;
   opacity: 0;
   pointer-events: none;
@@ -653,8 +653,8 @@ a.user-menu-btn-link:visited {
   bottom: 0;
   width: 300px;
   max-width: 85vw;
-  background-color: var(--surface-color);
-  border-left: 2px solid var(--accent-yellow);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface-color));
+  border-left: 1px solid var(--border-subtle);
   z-index: 950;
   display: flex;
   flex-direction: column;
@@ -674,7 +674,7 @@ a.user-menu-btn-link:visited {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
@@ -693,7 +693,7 @@ a.user-menu-btn-link:visited {
 }
 
 .nav-mobile-close:hover {
-  background: var(--bg-color);
+  background: var(--surface-muted);
   color: var(--text-primary);
 }
 
@@ -725,7 +725,7 @@ a.user-menu-btn-link:visited {
 }
 
 .nav-mobile-link:hover {
-  background: var(--bg-color);
+  background: color-mix(in srgb, var(--accent-yellow-soft) 55%, transparent);
 }
 
 .nav-mobile-link.active {

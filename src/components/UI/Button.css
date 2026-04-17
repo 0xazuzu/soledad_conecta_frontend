@@ -5,46 +5,56 @@
   gap: 0.5rem;
   font-weight: 700;
   border-radius: var(--radius-full);
-  transition: all var(--transition-speed) ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   white-space: nowrap;
   font-family: var(--font-family);
   cursor: pointer;
+  will-change: transform;
 }
 
 .btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  transform: none !important;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* Variants */
 .btn-primary {
-  background-color: var(--text-primary);
-  color: var(--bg-color);
+  background: linear-gradient(135deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 82%, var(--accent-yellow) 18%));
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(29, 41, 74, 0.18);
 }
 
 .btn-primary:not(:disabled):hover {
-  opacity: 0.85;
+  box-shadow: 0 14px 30px rgba(29, 41, 74, 0.24);
   transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background-color: var(--surface-color);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface-color));
   color: var(--text-primary);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-subtle);
 }
 
 .btn-secondary:not(:disabled):hover {
-  background-color: var(--bg-color);
-  border-color: var(--text-secondary);
+  background: linear-gradient(180deg, var(--surface-color), var(--surface-muted));
+  border-color: var(--border-color);
 }
 
 .btn-accent {
-  background-color: var(--accent-color);
-  color: white;
+  background: linear-gradient(135deg, var(--accent-yellow), #ffe65a);
+  color: #1a1f36;
+  box-shadow: 0 10px 24px rgba(255, 221, 26, 0.18);
 }
 
 .btn-accent:not(:disabled):hover {
-  background-color: var(--accent-hover);
+  background: linear-gradient(135deg, #ffe65a, #fff08a);
+  box-shadow: 0 14px 28px rgba(255, 221, 26, 0.24);
   transform: translateY(-1px);
 }
 
@@ -59,7 +69,7 @@
 .btn-outline {
   background-color: transparent;
   color: var(--text-primary);
-  border: 2px solid var(--border-color);
+  border: 1px solid var(--border-subtle);
 }
 
 .btn-outline:not(:disabled):hover {
@@ -79,7 +89,7 @@
 }
 
 .btn-ghost:not(:disabled):hover {
-  background-color: rgba(134, 134, 139, 0.1);
+  background-color: color-mix(in srgb, var(--surface-muted) 78%, transparent);
 }
 
 .btn-whatsapp {

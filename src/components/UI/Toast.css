@@ -13,10 +13,10 @@
   pointer-events: auto;
   min-width: 300px;
   max-width: 450px;
-  background-color: var(--surface-color);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  background: linear-gradient(180deg, var(--surface-elevated), var(--surface-color));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
   padding: 1rem 1.25rem;
   display: flex;
   align-items: center;
@@ -71,7 +71,7 @@
   transition: all 0.2s;
   padding: 4px;
   border-radius: var(--radius-sm);
-  background: var(--bg-color);
+  background: var(--surface-muted);
 }
 
 .toast-close:hover {
