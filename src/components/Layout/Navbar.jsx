@@ -6,6 +6,7 @@ import { useAppContext } from '../../context/AppContext';
 import SearchBar from '../UI/SearchBar';
 import Modal from '../UI/Modal';
 import Button from '../UI/Button';
+import soledadConectaLogo from '../../assets/soledad-conecta.webp';
 import './Navbar.css';
 
 const Navbar = () => {
@@ -105,8 +106,7 @@ const Navbar = () => {
         >
           <div className="nav-mobile-header">
             <Link to="/" className="nav-logo" onClick={() => setMobileMenuOpen(false)}>
-              <span className="nav-logo-text-soledad">SOLEDAD</span>
-              <span className="nav-logo-text-conecta">CONECTA</span>
+              <img src={soledadConectaLogo} alt="Soledad Conecta" className="nav-logo-image" />
             </Link>
             <button className="nav-mobile-close" onClick={() => setMobileMenuOpen(false)} aria-label="Cerrar menú">
               <X size={24} />
@@ -247,8 +247,7 @@ const Navbar = () => {
       <div className="nav-content">
         <div className="nav-left">
           <Link to="/" className="nav-logo" aria-label="Soledad Conecta Inicio">
-            <span className="nav-logo-text-soledad">SOLEDAD</span>
-            <span className="nav-logo-text-conecta">CONECTA</span>
+            <img src={soledadConectaLogo} alt="Soledad Conecta" className="nav-logo-image" />
           </Link>
         </div>
 

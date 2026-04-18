@@ -39,8 +39,14 @@
   align-items: center;
   text-decoration: none;
   flex-shrink: 0;
-  gap: 0.35rem;
   transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.nav-logo-image {
+  height: 44px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .nav-logo:hover {
@@ -896,9 +902,8 @@ a.user-menu-btn-link:visited {
 }
 
 @media (max-width: 480px) {
-  .nav-logo-text-soledad,
-  .nav-logo-text-conecta {
-    font-size: 1rem;
+  .nav-logo-image {
+    height: 38px;
   }
   .nav-mobile-menu {
     width: 100%;
