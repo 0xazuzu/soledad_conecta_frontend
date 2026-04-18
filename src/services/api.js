@@ -532,32 +532,60 @@ export async function updatePassword(pass1, pass2, tokenOverride = null) {
     throw new Error('No hay sesión válida para actualizar la contraseña.');
   }
 
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ pass1, pass2 }),
-  });
+  const requestVariants = [
+    { method: 'PATCH', body: { pass1, pass2 } },
+    { method: 'PATCH', body: { password: pass1, confirmPassword: pass2 } },
+    { method: 'PATCH', body: { newPassword: pass1, confirmPassword: pass2 } },
+    { method: 'PUT', body: { pass1, pass2 } },
+    { method: 'PUT', body: { password: pass1, confirmPassword: pass2 } },
+    { method: 'POST', body: { pass1, pass2 } },
+    { method: 'POST', body: { password: pass1, confirmPassword: pass2 } },
+  ];
 
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
-  }
+  let lastErrorMessage = 'No se pudo actualizar la contraseña.';
 
-  if (!res.ok) {
-    const msg =
+  for (const variant of requestVariants) {
+    const res = await fetch(url, {
+      method: variant.method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(variant.body),
+    });
+
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (res.ok) {
+      if (import.meta.env.DEV) {
+        console.info('[api:updatePassword] Contraseña actualizada con variante:', {
+          endpoint: ENDPOINTS.auth.updatePassword,
+          method: variant.method,
+          fields: Object.keys(variant.body),
+        });
+      }
+      return json;
+    }
+
+    const maybeMessage =
       json?.message ||
       json?.error ||
-      `No se pudo actualizar la contraseña (HTTP ${res.status}).`;
-    throw new Error(msg);
+      (typeof text === 'string' && text.trim() ? text.trim() : null);
+
+    if (maybeMessage) {
+      lastErrorMessage = maybeMessage;
+    } else {
+      lastErrorMessage = `No se pudo actualizar la contraseña (HTTP ${res.status}).`;
+    }
   }
 
-  return json;
+  throw new Error(lastErrorMessage);
 }
 
 async function apiGet(path, options = {}) {

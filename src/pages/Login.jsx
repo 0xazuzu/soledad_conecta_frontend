@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, ArrowLeft, CheckCircle } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { getAuthSession, requestPasswordReset, updatePassword } from '../services/api';
+import { getAuthSession, requestPasswordReset, updatePassword, loginWithPassword } from '../services/api';
 import Button from '../components/UI/Button';
 import soledadConectaLightLogo from '../assets/soledad-conecta-light.webp';
 import soledadConectaDarkLogo from '../assets/soledad-conecta-dark.webp';
@@ -49,6 +49,7 @@ const Login = () => {
   const [recoveryCode, setRecoveryCode] = useState('');
   const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
   const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
+  const [recoveryTemporaryToken, setRecoveryTemporaryToken] = useState('');
   const [recoveryShowPassword, setRecoveryShowPassword] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
@@ -139,6 +140,7 @@ const Login = () => {
     setRecoveryCode('');
     setRecoveryNewPassword('');
     setRecoveryConfirmPassword('');
+    setRecoveryTemporaryToken('');
     setRecoveryError('');
     setShowRecoveryFlow(true);
   };
@@ -175,8 +177,20 @@ const Login = () => {
         return;
       }
 
-      // For now, just move to next step (in real implementation, verify code)
-      setRecoveryStep(3);
+      setRecoverySubmitting(true);
+      try {
+        const authResult = await loginWithPassword(recoveryEmail.trim(), recoveryCode.trim());
+        if (!authResult?.requiresPasswordChange || !authResult?.token) {
+          setRecoveryError('El código no es válido para recuperación de contraseña.');
+          return;
+        }
+        setRecoveryTemporaryToken(authResult.token);
+        setRecoveryStep(3);
+      } catch (err) {
+        setRecoveryError(err instanceof Error ? err.message : 'No se pudo validar el código.');
+      } finally {
+        setRecoverySubmitting(false);
+      }
     } else if (recoveryStep === 3) {
       // Step 3: Reset password
       if (!recoveryNewPassword || !recoveryConfirmPassword) {
@@ -196,11 +210,12 @@ const Login = () => {
 
       setRecoverySubmitting(true);
       try {
-        // TODO: Call API to reset password with code + new password
-        // For now, just show success
+        await updatePassword(recoveryNewPassword, recoveryConfirmPassword, recoveryTemporaryToken);
         setRecoveryStep(4);
+        setRecoveryCode('');
+        setRecoveryTemporaryToken('');
       } catch (err) {
-        setRecoveryError(err.message || 'No se pudo actualizar la contraseña.');
+        setRecoveryError(err instanceof Error ? err.message : 'No se pudo actualizar la contraseña.');
       } finally {
         setRecoverySubmitting(false);
       }
@@ -214,6 +229,7 @@ const Login = () => {
     setRecoveryCode('');
     setRecoveryNewPassword('');
     setRecoveryConfirmPassword('');
+    setRecoveryTemporaryToken('');
     setRecoveryError('');
   };
 
