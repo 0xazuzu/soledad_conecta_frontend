@@ -1,6 +1,5 @@
 // Capa de servicios: datos desde la API (rutas relativas al base, ej. /login → {API_BASE}/login).
 
-import { mockCategories, mockReviews, mockPqrs } from '../data/mockData';
 import { ENDPOINTS } from '../config/endpoints';
 import {
   API_BASE,
@@ -169,6 +168,44 @@ export const formatCOP = (value) =>
     currency: 'COP',
     maximumFractionDigits: 0,
   }).format(Number(value) || 0);
+
+const DEFAULT_CATEGORIES = [
+  { id: 'moda', name: 'Moda' },
+  { id: 'salud y belleza', name: 'Salud y Belleza' },
+  { id: 'alimentos', name: 'Alimentos' },
+  { id: 'servicios', name: 'Servicios' },
+  { id: 'hogar', name: 'Hogar' },
+  { id: 'restaurantes', name: 'Restaurantes' },
+];
+
+const REVIEWS_STORAGE_KEY = 'soledad-conecta-reviews';
+
+function readStoredReviews() {
+  try {
+    const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredReviews(reviews) {
+  try {
+    localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews));
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado / cuota excedida).
+  }
+}
+
+function normalizeReviewDate(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toISOString().split('T')[0];
+  }
+  return date.toISOString().split('T')[0];
+}
 
 // --- HTTP helpers ---
 
@@ -1719,7 +1756,7 @@ export const updateBusinessStatus = async (businessId, isActive) => {
 // ----------------------------------------
 
 export const getCategories = async () => {
-  return new Promise((resolve) => setTimeout(() => resolve([...mockCategories]), 500));
+  return [...DEFAULT_CATEGORIES];
 };
 
 // ----------------------------------------
@@ -1859,29 +1896,26 @@ export const toggleUserStatus = async (userId, isActive) => {
 // ----------------------------------------
 
 export const addCategory = async (categoryData) => {
-  return new Promise((resolve) => {
-    const newCategory = { ...categoryData, id: categoryData.id || `cat-${Date.now()}` };
-    mockCategories.push(newCategory);
-    setTimeout(() => resolve(newCategory), 300);
-  });
+  const normalizedId = normalizeCategoryId(categoryData?.id || categoryData?.name || `cat-${Date.now()}`, 'servicios');
+  return {
+    id: normalizedId,
+    name: String(categoryData?.name || normalizedId).trim(),
+  };
 };
 
 export const updateCategory = async (categoryId, data) => {
-  return new Promise((resolve) => {
-    const index = mockCategories.findIndex((c) => c.id === categoryId);
-    if (index !== -1) {
-      mockCategories[index] = { ...mockCategories[index], ...data };
-    }
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  return {
+    success: true,
+    id: normalizeCategoryId(categoryId, 'servicios'),
+    ...data,
+  };
 };
 
 export const deleteCategory = async (categoryId) => {
-  return new Promise((resolve) => {
-    const index = mockCategories.findIndex((c) => c.id === categoryId);
-    if (index !== -1) mockCategories.splice(index, 1);
-    setTimeout(() => resolve({ success: true }), 300);
-  });
+  return {
+    success: true,
+    id: normalizeCategoryId(categoryId, 'servicios'),
+  };
 };
 
 // ----------------------------------------
@@ -1889,29 +1923,46 @@ export const deleteCategory = async (categoryId) => {
 // ----------------------------------------
 
 export const getReviewsByProduct = async (productId) => {
-  return new Promise((resolve) => {
-    const results = mockReviews.filter((r) => r.productId === productId);
-    setTimeout(() => resolve(results), 300);
-  });
+  const target = String(productId ?? '');
+  return readStoredReviews()
+    .filter((review) => String(review?.productId ?? '') === target)
+    .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0));
 };
 
 export const getReviewsByBusiness = async (businessId) => {
-  return new Promise((resolve) => {
-    const results = mockReviews.filter((r) => r.businessId === businessId);
-    setTimeout(() => resolve(results), 300);
-  });
+  const target = String(businessId ?? '');
+  return readStoredReviews()
+    .filter((review) => String(review?.businessId ?? '') === target)
+    .sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0));
 };
 
 export const addReview = async (reviewData) => {
-  return new Promise((resolve) => {
-    const newReview = {
-      ...reviewData,
-      id: Date.now(),
-      date: new Date().toISOString().split('T')[0],
-    };
-    mockReviews.push(newReview);
-    setTimeout(() => resolve(newReview), 300);
-  });
+  let resolvedBusinessId = reviewData?.businessId ?? null;
+
+  if (!resolvedBusinessId && reviewData?.productId != null) {
+    try {
+      const product = await getProductById(reviewData.productId);
+      resolvedBusinessId = product?.businessId ?? product?.sellerId ?? null;
+    } catch {
+      resolvedBusinessId = null;
+    }
+  }
+
+  const newReview = {
+    id: Date.now(),
+    productId: reviewData?.productId ?? null,
+    businessId: resolvedBusinessId,
+    userName: String(reviewData?.userName || 'Usuario').trim() || 'Usuario',
+    rating: Number(reviewData?.rating || 0),
+    comment: String(reviewData?.comment || '').trim(),
+    date: normalizeReviewDate(reviewData?.date),
+  };
+
+  const reviews = readStoredReviews();
+  reviews.unshift(newReview);
+  writeStoredReviews(reviews);
+
+  return newReview;
 };
 
 // ----------------------------------------
@@ -1919,7 +1970,7 @@ export const addReview = async (reviewData) => {
 // ----------------------------------------
 
 export const getPqrs = async () => {
-  return new Promise((resolve) => setTimeout(() => resolve([...mockPqrs]), 500));
+  return getPqrsAdmin();
 };
 
 export const getPqrsAdmin = async (filters = {}) => {

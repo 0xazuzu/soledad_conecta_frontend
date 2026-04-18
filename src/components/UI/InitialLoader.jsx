@@ -2,24 +2,32 @@ import React, { useEffect, useRef, useState } from 'react';
 import Vivus from 'vivus';
 import './InitialLoader.css';
 
+const MAX_LOADER_WAIT_MS = 2200;
+const VIVUS_DURATION = 110;
+
 function InitialLoader({ onComplete, isExiting = false }) {
   const logoRef = useRef(null);
   const vivusRef = useRef(null);
   const hasCompletedRef = useRef(false);
-  const [isPageLoaded, setIsPageLoaded] = useState(document.readyState === 'complete');
+  const [isPageLoaded, setIsPageLoaded] = useState(document.readyState !== 'loading');
   const [isAnimationDone, setIsAnimationDone] = useState(false);
 
   useEffect(() => {
-    if (document.readyState === 'complete') {
+    if (document.readyState !== 'loading') {
       setIsPageLoaded(true);
       return undefined;
     }
 
-    const handleLoad = () => setIsPageLoaded(true);
-    window.addEventListener('load', handleLoad, { once: true });
+    const handlePageReady = () => setIsPageLoaded(true);
+    document.addEventListener('DOMContentLoaded', handlePageReady, { once: true });
+
+    const fallbackTimer = window.setTimeout(() => {
+      setIsPageLoaded(true);
+    }, MAX_LOADER_WAIT_MS);
 
     return () => {
-      window.removeEventListener('load', handleLoad);
+      document.removeEventListener('DOMContentLoaded', handlePageReady);
+      window.clearTimeout(fallbackTimer);
     };
   }, []);
 
@@ -29,7 +37,7 @@ function InitialLoader({ onComplete, isExiting = false }) {
         logoRef.current,
         {
           type: 'oneByOne',
-          duration: 600,
+          duration: VIVUS_DURATION,
           start: 'autostart',
           forceRender: true,
         },

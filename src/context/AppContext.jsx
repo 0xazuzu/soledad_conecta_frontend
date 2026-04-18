@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { mockCategories } from '../data/mockData';
 import {
   getProducts,
+  getCategories,
   getAuthSession,
   loginWithPassword,
   logoutFromApi,
@@ -49,7 +49,7 @@ export const AppProvider = ({ children }) => {
   const [users] = useState([]);
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
-  const [categories] = useState(mockCategories);
+  const [categories, setCategories] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [toastSequence] = useState({ current: 0 });
 
@@ -79,6 +79,28 @@ export const AppProvider = ({ children }) => {
       }
     })();
     return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const data = await getCategories();
+        if (!cancelled) {
+          setCategories(Array.isArray(data) ? data : []);
+        }
+      } catch (e) {
+        console.error('Error cargando categorías:', e);
+        if (!cancelled) {
+          setCategories([]);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const [currentUser, setCurrentUser] = useState(
