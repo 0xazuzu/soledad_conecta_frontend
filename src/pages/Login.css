@@ -595,13 +595,19 @@
 .login-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
   color: var(--text-primary);
   text-decoration: none;
 }
 
 .login-brand:hover {
   color: var(--text-primary);
+}
+
+.login-brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .login-brand-mark {
@@ -636,6 +642,12 @@
   font-size: 1.02rem;
   font-weight: 900;
   color: var(--accent-color);
+}
+
+@media (max-width: 480px) {
+  .login-brand-logo {
+    height: 34px;
+  }
 }
 
 .login-topbar-link {

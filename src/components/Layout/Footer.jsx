@@ -1,9 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MessageSquarePlus, Home, ShoppingBag, BarChart3, Shield, Store } from 'lucide-react';
+import { useAppContext } from '../../context/AppContext';
+import soledadConectaLightLogo from '../../assets/soledad-conecta-light.webp';
+import soledadConectaDarkLogo from '../../assets/soledad-conecta-dark.webp';
 import './Footer.css';
 
 const Footer = () => {
+  const { theme } = useAppContext();
+  const currentLogo = theme === 'dark' ? soledadConectaDarkLogo : soledadConectaLightLogo;
+
   return (
     <footer className="footer-container">
       <div className="container footer-content">
@@ -12,8 +18,7 @@ const Footer = () => {
           {/* Brand */}
           <div className="footer-brand">
             <div className="footer-logo">
-              <span className="footer-logo-soledad">SOLEDAD</span>
-              <span className="footer-logo-conecta">CONECTA</span>
+              <img src={currentLogo} alt="Soledad Conecta" className="footer-logo-image" />
             </div>
             <p className="footer-text">
               Vitrina Empresarial Digital del municipio de Soledad. Conectando emprendedores con clientes de manera simple y directa.

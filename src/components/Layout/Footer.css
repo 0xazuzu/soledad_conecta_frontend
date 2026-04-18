@@ -40,10 +40,13 @@
 .footer-logo {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  font-weight: 900;
-  font-size: 1.2rem;
-  font-family: var(--font-heading);
+}
+
+.footer-logo-image {
+  height: 42px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .footer-logo-soledad {
@@ -161,6 +164,10 @@
 }
 
 @media (max-width: 600px) {
+  .footer-logo-image {
+    height: 36px;
+  }
+
   .footer-top {
     flex-direction: column;
     gap: 1.5rem;

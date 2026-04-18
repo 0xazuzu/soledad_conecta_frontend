@@ -4,6 +4,8 @@ import { LogIn, AlertCircle, Eye, EyeOff, ShieldCheck, Store, ArrowLeft, CheckCi
 import { useAppContext } from '../context/AppContext';
 import { getAuthSession, requestPasswordReset, updatePassword } from '../services/api';
 import Button from '../components/UI/Button';
+import soledadConectaLightLogo from '../assets/soledad-conecta-light.webp';
+import soledadConectaDarkLogo from '../assets/soledad-conecta-dark.webp';
 import './Login.css';
 
 function friendlyLoginFailureMessage(err) {
@@ -18,7 +20,8 @@ function friendlyLoginFailureMessage(err) {
 const Login = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login, addToast } = useAppContext();
+  const { login, addToast, theme } = useAppContext();
+  const currentLogo = theme === 'dark' ? soledadConectaDarkLogo : soledadConectaLightLogo;
   const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
   const isMerchantRole = (role) => ['comerciante', 'emprendedor', 'Entrepreneur', 'Comerciante'].includes(role);
   const [email, setEmail] = useState('');
@@ -219,13 +222,7 @@ const Login = () => {
       <div className="login-shell">
         <header className="login-topbar">
           <Link to="/" className="login-brand" aria-label="Soledad Conecta Inicio">
-            <span className="login-brand-mark" aria-hidden="true">
-              <Store size={18} />
-            </span>
-            <span className="login-brand-wordmark">
-              <span className="login-brand-wordmark-light">Soledad</span>
-              <span className="login-brand-wordmark-strong">Conecta</span>
-            </span>
+            <img src={currentLogo} alt="Soledad Conecta" className="login-brand-logo" />
           </Link>
 
           <Link to="/" className="login-topbar-link">
