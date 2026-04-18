@@ -1,0 +1,120 @@
+.initial-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #080c1a;
+  overflow: hidden;
+}
+
+.initial-loader__glow {
+  position: absolute;
+  width: min(92vw, 980px);
+  aspect-ratio: 1 / 1;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(46, 76, 142, 0.42) 0%, rgba(29, 41, 74, 0.24) 36%, rgba(8, 12, 26, 0) 74%);
+  filter: blur(12px);
+  animation: loaderPulse 2.2s ease-in-out infinite;
+}
+
+.initial-loader__logo {
+  position: relative;
+  width: min(92vw, 820px);
+  max-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: loaderFadeIn 0.7s ease-out both;
+}
+
+.initial-loader__logo-base,
+.initial-loader__logo-trace {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.initial-loader__logo-base {
+  opacity: 0.22;
+  filter: saturate(0.72) brightness(0.84);
+}
+
+.initial-loader__logo-trace {
+  clip-path: inset(0 100% 0 0);
+  filter: drop-shadow(0 0 10px rgba(98, 138, 231, 0.45)) drop-shadow(0 0 18px rgba(68, 99, 173, 0.38));
+  animation: loaderTraceReveal 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.initial-loader__trace-line {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: clamp(2px, 0.45vw, 5px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(166, 196, 255, 0.08) 0%, rgba(194, 218, 255, 0.92) 48%, rgba(166, 196, 255, 0.08) 100%);
+  box-shadow: 0 0 10px rgba(187, 212, 255, 0.72);
+  transform: translateX(calc(-46vw));
+  animation: loaderTraceLine 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes loaderPulse {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.46;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 0.8;
+  }
+}
+
+@keyframes loaderFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes loaderTraceReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes loaderTraceLine {
+  0% {
+    transform: translateX(calc(-46vw));
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(46vw));
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .initial-loader__logo {
+    width: min(94vw, 520px);
+  }
+
+  .initial-loader__trace-line {
+    top: 17%;
+    bottom: 17%;
+  }
+}

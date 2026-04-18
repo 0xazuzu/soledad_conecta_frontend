@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, matchPath, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { useAppContext } from './context/AppContext';
@@ -26,6 +26,7 @@ import Privacidad from './pages/Privacidad';
 import Terminos from './pages/Terminos';
 import Contacto from './pages/Contacto';
 import Servicio from './pages/Servicio';
+import InitialLoader from './components/UI/InitialLoader';
 
 const APP_NAME = 'Soledad Conecta';
 
@@ -296,6 +297,12 @@ function AppLayout() {
 }
 
 function App() {
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  if (isInitialLoading) {
+    return <InitialLoader onComplete={() => setIsInitialLoading(false)} />;
+  }
+
   return (
     <AppProvider>
       <Router>
