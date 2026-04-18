@@ -27,43 +27,49 @@
 .btn-primary {
   background: linear-gradient(135deg, var(--accent-color), color-mix(in srgb, var(--accent-color) 82%, var(--accent-yellow) 18%));
   color: #ffffff;
-  box-shadow: 0 10px 24px rgba(29, 41, 74, 0.18);
+  box-shadow: 0 10px 24px rgba(29, 41, 74, 0.22);
+  font-weight: 800;
 }
 
 .btn-primary:not(:disabled):hover {
-  box-shadow: 0 14px 30px rgba(29, 41, 74, 0.24);
-  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(29, 41, 74, 0.3);
+  transform: translateY(-2px);
 }
 
 .btn-secondary {
   background: linear-gradient(180deg, var(--surface-elevated), var(--surface-color));
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid var(--border-color);
+  font-weight: 700;
 }
 
 .btn-secondary:not(:disabled):hover {
   background: linear-gradient(180deg, var(--surface-color), var(--surface-muted));
-  border-color: var(--border-color);
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  box-shadow: 0 4px 12px rgba(29, 41, 74, 0.12);
+  transform: translateY(-1px);
 }
 
 .btn-accent {
   background: linear-gradient(135deg, var(--accent-yellow), #ffe65a);
-  color: #1a1f36;
-  box-shadow: 0 10px 24px rgba(255, 221, 26, 0.18);
+  color: #0052cc;
+  box-shadow: 0 10px 24px rgba(255, 221, 26, 0.22);
+  font-weight: 800;
 }
 
 .btn-accent:not(:disabled):hover {
   background: linear-gradient(135deg, #ffe65a, #fff08a);
-  box-shadow: 0 14px 28px rgba(255, 221, 26, 0.24);
-  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(255, 221, 26, 0.3);
+  transform: translateY(-2px);
 }
 
 [data-theme='dark'] .btn-accent {
-  color: #1a1f36;
+  color: #0d1f2d;
 }
 
 [data-theme='dark'] .btn-accent:not(:disabled):hover {
-  color: #1a1f36;
+  color: #0d1f2d;
 }
 
 .btn-outline {

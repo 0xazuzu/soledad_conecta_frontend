@@ -55,9 +55,7 @@ const Footer = () => {
             <Heart size={12} className="footer-heart" fill="currentColor" />
             por <a href="https://lepravda.net" target="_blank" rel="noopener noreferrer">LePravda Group</a> para la comunidad.
           </p>
-          <span className="footer-alcaldia">
-            Alcaldía de Soledad &bull; Atlántico, Colombia
-          </span>
+          <span className="footer-alcaldia">Soledad &bull; Atlántico, Colombia</span>
         </div>
       </div>
     </footer>

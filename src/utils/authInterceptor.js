@@ -102,16 +102,20 @@ export function getStoredSession() {
  */
 export function clearSession(reason = 'unknown') {
   console.warn('[authInterceptor] Limpiando sesión. Razón:', reason);
+  let hadSession = false;
   try {
+    hadSession = Boolean(localStorage.getItem(AUTH_STORAGE_KEY));
     localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch {
     /* ignore */
   }
   
-  // Dispara evento global para que otros tabs/ventanas se percaten
-  window.dispatchEvent(
-    new CustomEvent('auth:logout', { detail: { reason } })
-  );
+  if (hadSession) {
+    // Dispara evento global para que otros tabs/ventanas se percaten.
+    window.dispatchEvent(
+      new CustomEvent('auth:logout', { detail: { reason } })
+    );
+  }
 }
 
 /**

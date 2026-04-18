@@ -15,6 +15,7 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const queryParam = searchParams.get('q') || '';
   const [searchTerm, setSearchTerm] = useState('');
   const [showVenderModal, setShowVenderModal] = useState(false);
   const [venderStep, setVenderStep] = useState(1);
@@ -23,11 +24,11 @@ const Navbar = () => {
 
   useEffect(() => {
     if (location.pathname === '/buscar') {
-      setSearchTerm(searchParams.get('q') || '');
+      setSearchTerm(queryParam);
     } else {
       setSearchTerm('');
     }
-  }, [location.pathname, searchParams]);
+  }, [location.pathname, queryParam]);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -77,7 +78,6 @@ const Navbar = () => {
   const isDashboardView = isAdminView || isEntrepreneurView;
   const hideSearch = isDashboardView;
   const currentLogo = theme === 'dark' ? soledadConectaDarkLogo : soledadConectaLightLogo;
-
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchTerm.trim()) {

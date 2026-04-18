@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { LogIn, AlertCircle, Eye, EyeOff, ShieldCheck, Store, ArrowLeft, CheckCircle } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, ArrowLeft, CheckCircle } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { getAuthSession, requestPasswordReset, updatePassword } from '../services/api';
 import Button from '../components/UI/Button';
@@ -17,9 +17,14 @@ function friendlyLoginFailureMessage(err) {
   return m;
 }
 
+function isSafeInternalPath(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
+}
+
 const Login = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const nextParam = searchParams.get('next');
   const { login, addToast, theme } = useAppContext();
   const currentLogo = theme === 'dark' ? soledadConectaDarkLogo : soledadConectaLightLogo;
   const isAdminRole = (role) => ['admin', 'administrador', 'Admin'].includes(role);
@@ -50,10 +55,10 @@ const Login = () => {
 
   useEffect(() => {
     if (getAuthSession()) {
-      const next = searchParams.get('next');
-      navigate(next && next.startsWith('/') ? next : '/', { replace: true });
+      const next = nextParam;
+      navigate(isSafeInternalPath(next) ? next : '/', { replace: true });
     }
-  }, [navigate, searchParams]);
+  }, [navigate, nextParam]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -79,7 +84,7 @@ const Login = () => {
       const user = authResult?.user;
       addToast(`¡Bienvenido de nuevo, ${user.name}!`, 'success');
       const next = searchParams.get('next');
-      if (next && next.startsWith('/')) {
+      if (isSafeInternalPath(next)) {
         navigate(next, { replace: true });
         return;
       }
@@ -220,39 +225,16 @@ const Login = () => {
   return (
     <div className="login-page">
       <div className="login-shell">
-        <header className="login-topbar">
-          <Link to="/" className="login-brand" aria-label="Soledad Conecta Inicio">
-            <img src={currentLogo} alt="Soledad Conecta" className="login-brand-logo" />
-          </Link>
-
-          <Link to="/" className="login-topbar-link">
-            Volver al sitio
-          </Link>
-        </header>
-
         <div className="login-card">
           <div className="login-card-header">
-            <div className="login-icon-wrap" aria-hidden>
-              <LogIn size={24} />
-            </div>
+            <img src={currentLogo} alt="Soledad Conecta" className="login-card-logo" />
             <p className="login-kicker">Acceso privado</p>
             <h1 className="login-title">{requiresPasswordChange ? 'Actualiza tu contraseña' : 'Iniciar sesión'}</h1>
             <p className="login-subtitle">
               {requiresPasswordChange
                 ? 'Tu acceso fue con contraseña temporal. Crea una nueva para continuar.'
-                : 'Ingresa con tu correo y contraseña para administrar tu cuenta y tu vitrina.'}
+                : 'Ingresa con tu correo y contraseña para administrar tu cuenta y tus productos.'}
             </p>
-
-            <div className="login-trust-row" aria-hidden="true">
-              <span>
-                <ShieldCheck size={14} />
-                Acceso seguro
-              </span>
-              <span>
-                <Store size={14} />
-                Soledad Conecta
-              </span>
-            </div>
           </div>
 
           {showRecoveryFlow ? (

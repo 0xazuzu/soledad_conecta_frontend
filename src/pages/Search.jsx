@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
-import { searchProducts, formatCOP } from '../services/api';
+import { searchProducts, searchBusinesses, formatCOP } from '../services/api';
 import './Search.css';
 
 import Skeleton, { ProductCardSkeleton } from '../components/UI/Skeleton';
@@ -51,6 +51,7 @@ const normalizeSector = (value) => {
 
 const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchParamsString = searchParams.toString();
   const { categories } = useAppContext();
   const query = searchParams.get('q') || '';
   const categoryRaw = searchParams.get('category') || '';
@@ -59,6 +60,7 @@ const Search = () => {
   const [selectedCategory, setSelectedCategory] = useState(category);
   
   const [products, setProducts] = useState([]);
+  const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -70,12 +72,20 @@ const Search = () => {
     const fetchResults = async () => {
       setLoading(true);
       try {
-        const productRows = await searchProducts(query);
+        const [productRows, businessRows] = await Promise.all([
+          searchProducts(query),
+          searchBusinesses(query),
+        ]);
         if (cancelled) return;
         const filteredProducts = selectedCategory
-          ? productRows.filter((p) => p.category === selectedCategory)
+          ? productRows.filter((p) => normalizeSector(p.category) === selectedCategory)
           : productRows;
+        const filteredBusinesses = selectedCategory
+          ? businessRows.filter((b) => normalizeSector(b.sector) === selectedCategory)
+          : businessRows;
+
         setProducts(filteredProducts);
+        setBusinesses(filteredBusinesses);
       } catch (error) {
         if (!cancelled) console.error('Error en la búsqueda:', error);
       } finally {
@@ -107,11 +117,11 @@ const Search = () => {
     if (!categoryRaw) return;
     const normalized = normalizeSector(categoryRaw);
     if (normalized && normalized !== categoryRaw) {
-      const params = new URLSearchParams(searchParams);
+      const params = new URLSearchParams(searchParamsString);
       params.set('category', normalized);
       setSearchParams(params, { replace: true });
     }
-  }, [categoryRaw, searchParams, setSearchParams]);
+  }, [categoryRaw, searchParamsString, setSearchParams]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(products.length / PRODUCTS_PER_PAGE)),
@@ -122,11 +132,11 @@ const Search = () => {
 
   useEffect(() => {
     if (page !== currentPage) {
-      const params = new URLSearchParams(searchParams);
+      const params = new URLSearchParams(searchParamsString);
       params.set('page', String(currentPage));
-      setSearchParams(params);
+      setSearchParams(params, { replace: true });
     }
-  }, [page, currentPage, searchParams, setSearchParams]);
+  }, [page, currentPage, searchParamsString, setSearchParams]);
 
   const visibleProducts = useMemo(() => {
     const start = (currentPage - 1) * PRODUCTS_PER_PAGE;
@@ -134,27 +144,27 @@ const Search = () => {
   }, [products, currentPage]);
 
   const goToPage = (nextPage) => {
-    const params = new URLSearchParams(searchParams);
+    const params = new URLSearchParams(searchParamsString);
     params.set('page', String(nextPage));
     setSearchParams(params);
   };
 
   const summaryLine = useMemo(() => {
     if (query && selectedCategory) {
-      return `Resultados de artículos para "${query}" en ${sectorLabels[selectedCategory] || selectedCategory.replace(/-/g, ' ')}`;
+      return `Resultados para "${query}" en ${sectorLabels[selectedCategory] || selectedCategory.replace(/-/g, ' ')}`;
     }
-    if (query) return `Resultados de artículos para "${query}"`;
+    if (query) return `Resultados para "${query}"`;
     if (selectedCategory) return `Filtrado por categoría: ${sectorLabels[selectedCategory] || selectedCategory.replace(/-/g, ' ')}`;
-    return 'Catálogo de artículos activos';
+    return 'Resultados de búsqueda en productos y emprendimientos';
   }, [query, selectedCategory]);
 
-  const hasAny = products.length > 0;
+  const hasAny = products.length > 0 || businesses.length > 0;
   const showPagination = products.length > PRODUCTS_PER_PAGE;
 
   return (
     <div className="search-page container">
       <header className="search-header">
-        <h1>Artículos</h1>
+        <h1>Resultados</h1>
         <p className="search-summary">{summaryLine}</p>
       </header>
 
@@ -192,10 +202,44 @@ const Search = () => {
       ) : !hasAny ? (
         <div className="search-empty">
           <h2>No encontramos resultados</h2>
-          <p>Prueba con otras palabras o cambia la categoría seleccionada.</p>
+          <p>Prueba con otras palabras o cambia la categoría seleccionada para ver productos y emprendimientos.</p>
         </div>
       ) : (
         <div className="search-sections">
+          {businesses.length > 0 && (
+            <section className="search-section" aria-labelledby="search-businesses-heading">
+              <div className="search-section-head">
+                <h2 id="search-businesses-heading" className="search-section-title">
+                  Emprendimientos
+                </h2>
+                <span className="search-section-count">
+                  {businesses.length}
+                </span>
+              </div>
+
+              <div className="businesses-grid">
+                {businesses.map((business) => (
+                  <Link to={`/negocio/${business.id}`} key={business.id} className="business-card">
+                    <div className="business-card-media">
+                      {business.imageUrl ? (
+                        <img src={business.imageUrl} alt={business.name} className="business-card-img" />
+                      ) : (
+                        <div className="business-card-placeholder">Emprendimiento</div>
+                      )}
+                    </div>
+                    <div className="business-card-body">
+                      <span className="business-card-sector capitalize">{business.sector}</span>
+                      <h3 className="business-card-name">{business.name}</h3>
+                      {business.description && (
+                        <p className="business-card-desc">{business.description}</p>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
           {visibleProducts.length > 0 && (
             <section className="search-section" aria-labelledby="search-products-heading">
               <div className="search-section-head">

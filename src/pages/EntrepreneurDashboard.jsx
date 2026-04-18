@@ -572,6 +572,23 @@ const EntrepreneurDashboard = () => {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmVisibilityChange, setConfirmVisibilityChange] = useState(null);
   const [adminHiddenNotice, setAdminHiddenNotice] = useState(null);
+  const [showBusinessSuspendedModal, setShowBusinessSuspendedModal] = useState(false);
+
+  const getBusinessState = (businessData) => {
+    const numericState = Number(businessData?.state);
+    if (Number.isFinite(numericState)) return numericState === 1 ? 1 : 0;
+    return businessData?.isActive === false ? 0 : 1;
+  };
+
+  const isBusinessSuspended = (businessData) => getBusinessState(businessData) === 0;
+
+  const getProductState = (product) => {
+    const numericState = Number(product?.state);
+    return numericState === 1 ? 1 : 0;
+  };
+
+  const isProductActive = (product) => getProductState(product) === 1;
+  const isProductBlockedByAdmin = (product) => Number(product?.disabledByAdmin) === 1 || product?.hiddenByAdmin === true;
 
   const loadDashboardData = async () => {
     if (!currentUser) return;
@@ -584,11 +601,22 @@ const EntrepreneurDashboard = () => {
       ]);
       const hasBusiness = !!(businessData && (businessData.id != null || (businessData.name && businessData.name.trim())));
       setBusiness(hasBusiness ? businessData : null);
+      setShowBusinessSuspendedModal(hasBusiness ? isBusinessSuspended(businessData) : false);
       if (!hasBusiness) {
         setShowBusinessModal(true);
         setActiveTab('business');
       }
-      setProducts(productsData.map((p) => ({ ...p, isActive: p.isActive !== false })));
+      setProducts(productsData.map((p) => {
+        const state = getProductState(p);
+        const blockedByAdmin = isProductBlockedByAdmin(p);
+        return {
+          ...p,
+          state,
+          isActive: state === 1,
+          disabledByAdmin: blockedByAdmin ? 1 : 0,
+          hiddenByAdmin: blockedByAdmin,
+        };
+      }));
       setCategories(categoriesData);
     } catch (error) {
       console.error('Error cargando datos del emprendedor:', error);
@@ -648,7 +676,7 @@ const EntrepreneurDashboard = () => {
   };
 
   const requestToggleProductVisibility = (product) => {
-    if (!product.isActive && product.hiddenByAdmin) {
+    if (!isProductActive(product) && isProductBlockedByAdmin(product)) {
       setAdminHiddenNotice(product);
       return;
     }
@@ -658,14 +686,21 @@ const EntrepreneurDashboard = () => {
   const handleConfirmToggleProductVisibility = async () => {
     if (!confirmVisibilityChange) return;
     const product = confirmVisibilityChange;
-    const nextState = !product.isActive;
+    const nextState = !isProductActive(product);
 
     try {
       await updateProductStatus(product.id, nextState);
       setProducts((prev) =>
         prev.map((p) => (
           p.id === product.id
-            ? { ...p, isActive: nextState, hiddenByAdmin: false, visibilitySource: nextState ? null : 'merchant' }
+            ? {
+                ...p,
+                isActive: nextState,
+                state: nextState ? 1 : 0,
+                disabledByAdmin: 0,
+                hiddenByAdmin: false,
+                visibilitySource: nextState ? null : 'merchant',
+              }
             : p
         ))
       );
@@ -706,14 +741,15 @@ const EntrepreneurDashboard = () => {
   const filteredProducts = products.filter((p) => {
     const matchesText = p.title.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = productCategoryFilter ? p.category === productCategoryFilter : true;
+    const productIsActive = isProductActive(p);
     const matchesStatus = productStatusFilter === 'all'
       ? true
       : productStatusFilter === 'active'
-      ? p.isActive
-      : !p.isActive;
+      ? productIsActive
+      : !productIsActive;
     return matchesText && matchesCategory && matchesStatus;
   });
-  const activeCount = products.filter((p) => p.isActive).length;
+  const activeCount = products.filter((p) => isProductActive(p)).length;
   const totalStock = products.reduce((sum, p) => sum + (p.stock || 0), 0);
   const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
 
@@ -736,6 +772,8 @@ const EntrepreneurDashboard = () => {
   }
 
   // ---- RENDER ----
+  const businessIsSuspended = isBusinessSuspended(business);
+
   return (
     <div className="entre-dashboard container">
       {/* ======= TOP: Business Overview + Stats ======= */}
@@ -750,8 +788,8 @@ const EntrepreneurDashboard = () => {
             <h1 className="entre-business-name">
               {business?.name || 'Mi Negocio'}
               {business && (
-                <span className={`entre-status-badge ${business.isActive ? 'active' : 'inactive'}`}>
-                  {business.isActive ? 'Público' : 'Oculto'}
+                <span className={`entre-status-badge ${businessIsSuspended ? 'inactive' : 'active'}`}>
+                  {businessIsSuspended ? 'Suspendido' : 'Público'}
                 </span>
               )}
             </h1>
@@ -844,16 +882,20 @@ const EntrepreneurDashboard = () => {
           {filteredProducts.length > 0 ? (
             <div className="entre-products-grid">
               {filteredProducts.map((product) => {
+                const productIsActive = isProductActive(product);
+                const productBlockedByAdmin = isProductBlockedByAdmin(product);
                 const stockClass = product.stock === 0 ? 'no-stock' : product.stock <= 5 ? 'low-stock' : 'in-stock';
                 const stockLabel = product.stock === 0 ? 'Agotado' : product.stock <= 5 ? `${product.stock} uds (bajo)` : `${product.stock} uds`;
 
                 return (
-                  <div key={product.id} className={`entre-product-card ${!product.isActive ? 'inactive' : ''}`}>
-                    {!product.isActive && (
-                      <span className={`entre-status-badge ${product.hiddenByAdmin ? 'inactive' : 'active'}`} style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
-                        {product.hiddenByAdmin ? 'Oculto por administrador' : 'Oculto por ti'}
-                      </span>
-                    )}
+                  <div key={product.id} className={`entre-product-card ${!productIsActive ? 'inactive' : ''}`}>
+                    <div className="entre-product-status-row">
+                      {!productIsActive && (
+                        <span className={`entre-status-badge ${productBlockedByAdmin ? 'inactive' : 'active'}`}>
+                          {productBlockedByAdmin ? 'Oculto por administrador' : 'Oculto por ti'}
+                        </span>
+                      )}
+                    </div>
                     <div className="entre-product-card-top">
                       {product.imageUrl ? (
                         <img src={product.imageUrl} alt={product.title} className="entre-product-img" />
@@ -875,9 +917,9 @@ const EntrepreneurDashboard = () => {
                     <div className="entre-product-card-actions">
                       <button onClick={() => handleEditProduct(product)}><Pencil size={14} /> Editar</button>
                       <button onClick={() => requestToggleProductVisibility(product)}>
-                        {product.isActive
+                        {productIsActive
                           ? <><EyeOff size={14} /> Ocultar</>
-                          : product.hiddenByAdmin
+                          : productBlockedByAdmin
                             ? <><Eye size={14} /> Bloqueado</>
                             : <><Eye size={14} /> Mostrar</>}
                       </button>
@@ -1028,6 +1070,22 @@ const EntrepreneurDashboard = () => {
           <p className="entre-confirm-text">
             <strong>{adminHiddenNotice.title}</strong> fue ocultado por un administrador.
             No puedes volver a mostrarlo desde tu panel. Debes comunicarte con el administrador para resolverlo.
+          </p>
+        </Modal>
+      )}
+      {showBusinessSuspendedModal && businessIsSuspended && (
+        <Modal
+          title="Negocio suspendido"
+          onClose={() => setShowBusinessSuspendedModal(false)}
+          footer={
+            <Button variant="accent" onClick={() => setShowBusinessSuspendedModal(false)}>
+              Entendido
+            </Button>
+          }
+        >
+          <p className="entre-confirm-text">
+            Tu negocio está <strong>suspendido</strong> y no se muestra en la vitrina pública.
+            Para reactivarlo, comunícate con un administrador.
           </p>
         </Modal>
       )}

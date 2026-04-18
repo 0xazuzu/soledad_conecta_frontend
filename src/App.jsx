@@ -29,6 +29,7 @@ import Servicio from './pages/Servicio';
 import InitialLoader from './components/UI/InitialLoader';
 
 const APP_NAME = 'Soledad Conecta';
+const LOADER_FADE_OUT_MS = 550;
 
 function setPageTitle(pageTitle) {
   document.title = pageTitle ? `${APP_NAME} - ${pageTitle}` : APP_NAME;
@@ -124,12 +125,20 @@ function ScrollToTop() {
   const { key, pathname } = useLocation();
 
   useEffect(() => {
-    if ('scrollRestoration' in window.history) {
-      const previous = window.history.scrollRestoration;
-      window.history.scrollRestoration = 'manual';
-      return () => {
-        window.history.scrollRestoration = previous;
-      };
+    try {
+      if ('scrollRestoration' in window.history) {
+        const previous = window.history.scrollRestoration;
+        window.history.scrollRestoration = 'manual';
+        return () => {
+          try {
+            window.history.scrollRestoration = previous;
+          } catch {
+            // Ignorar contextos restringidos por el navegador.
+          }
+        };
+      }
+    } catch {
+      // Ignorar contextos restringidos por el navegador.
     }
     return undefined;
   }, []);
@@ -196,6 +205,16 @@ function isMerchantRole(role) {
   return ['comerciante', 'emprendedor', 'entrepreneur'].includes(String(role || '').toLowerCase());
 }
 
+function SafeNavigate({ to, replace = true }) {
+  const location = useLocation();
+
+  if (location.pathname === to) {
+    return null;
+  }
+
+  return <Navigate to={to} replace={replace} />;
+}
+
 function RequireAuth({ children }) {
   const { currentUser } = useAppContext();
   const { pathname, search } = useLocation();
@@ -218,15 +237,70 @@ function RequireRole({ allow, children }) {
   const isAllowed = allow(currentUser.role);
   if (!isAllowed) {
     if (isAdminRole(currentUser.role)) {
-      return <Navigate to="/administrador" replace />;
+      return <SafeNavigate to="/administrador" />;
     }
     if (isMerchantRole(currentUser.role)) {
-      return <Navigate to="/emprendedor" replace />;
+      return <SafeNavigate to="/emprendedor" />;
     }
-    return <Navigate to="/" replace />;
+    return <SafeNavigate to="/" />;
   }
 
   return children;
+}
+
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('[AppErrorBoundary] Error en el arbol de rutas:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'grid',
+            placeItems: 'center',
+            padding: '2rem',
+            backgroundColor: '#f4f5f7',
+            color: '#1a1f36',
+          }}
+        >
+          <div style={{ maxWidth: 560, textAlign: 'center' }}>
+            <h1 style={{ marginBottom: '0.75rem', color: '#1a1f36' }}>Ocurrio un error al cargar esta vista</h1>
+            <p style={{ marginBottom: '1rem', color: '#5e6687' }}>
+              Intenta recargar la pagina. Si el problema continua, vuelve al inicio.
+            </p>
+            <a
+              href="/"
+              style={{
+                display: 'inline-block',
+                padding: '0.6rem 1.25rem',
+                borderRadius: '9999px',
+                backgroundColor: '#1d294a',
+                color: '#ffffff',
+                fontWeight: 700,
+                textDecoration: 'none',
+              }}
+            >
+              Ir al inicio
+            </a>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
 }
 
 function AppLayout() {
@@ -298,21 +372,44 @@ function AppLayout() {
 
 function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isLoaderExiting, setIsLoaderExiting] = useState(false);
 
-  if (isInitialLoading) {
-    return <InitialLoader onComplete={() => setIsInitialLoading(false)} />;
-  }
+  useEffect(() => {
+    if (!isLoaderExiting) {
+      return undefined;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setIsInitialLoading(false);
+    }, LOADER_FADE_OUT_MS);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [isLoaderExiting]);
+
+  const handleLoaderComplete = () => {
+    setIsLoaderExiting(true);
+  };
 
   return (
-    <AppProvider>
-      <Router>
-        <ScrollToTop />
-        <PageTitleManager />
-        <AnalyticsTracker />
-        <SessionValidator />
-        <AppLayout />
-      </Router>
-    </AppProvider>
+    <>
+      <AppProvider>
+        <Router>
+          <ScrollToTop />
+          <PageTitleManager />
+          <AnalyticsTracker />
+          <SessionValidator />
+          <AppErrorBoundary>
+            <AppLayout />
+          </AppErrorBoundary>
+        </Router>
+      </AppProvider>
+
+      {isInitialLoading ? (
+        <InitialLoader onComplete={handleLoaderComplete} isExiting={isLoaderExiting} />
+      ) : null}
+    </>
   );
 }
 

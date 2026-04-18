@@ -50,6 +50,7 @@ const normalizeSector = (value) => {
 
 const BusinessDirectory = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const searchParamsString = searchParams.toString();
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
   const categoryParamRaw = searchParams.get('category') || '';
   const categoryParam = normalizeSector(categoryParamRaw);
@@ -93,21 +94,21 @@ const BusinessDirectory = () => {
 
   useEffect(() => {
     if (!loading && pageParam > totalPages) {
-      const params = new URLSearchParams(searchParams);
+      const params = new URLSearchParams(searchParamsString);
       params.set('page', String(totalPages));
-      setSearchParams(params);
+      setSearchParams(params, { replace: true });
     }
-  }, [loading, pageParam, totalPages, searchParams, setSearchParams]);
+  }, [loading, pageParam, totalPages, searchParamsString, setSearchParams]);
 
   useEffect(() => {
     if (!categoryParamRaw) return;
     const normalized = normalizeSector(categoryParamRaw);
     if (normalized && normalized !== categoryParamRaw) {
-      const params = new URLSearchParams(searchParams);
+      const params = new URLSearchParams(searchParamsString);
       params.set('category', normalized);
       setSearchParams(params, { replace: true });
     }
-  }, [categoryParamRaw, searchParams, setSearchParams]);
+  }, [categoryParamRaw, searchParamsString, setSearchParams]);
 
   const visibleBusinesses = useMemo(() => {
     const start = (currentPage - 1) * BUSINESSES_PER_PAGE;
@@ -115,7 +116,7 @@ const BusinessDirectory = () => {
   }, [filteredBusinesses, currentPage]);
 
   const updateCategory = (nextCategory) => {
-    const params = new URLSearchParams(searchParams);
+    const params = new URLSearchParams(searchParamsString);
     if (nextCategory) {
       params.set('category', normalizeSector(nextCategory));
     } else {
@@ -126,7 +127,7 @@ const BusinessDirectory = () => {
   };
 
   const goToPage = (nextPage) => {
-    const params = new URLSearchParams(searchParams);
+    const params = new URLSearchParams(searchParamsString);
     params.set('page', String(nextPage));
     setSearchParams(params);
   };

@@ -299,6 +299,9 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   transition:
     box-shadow 0.2s ease,
     border-color 0.2s ease;
@@ -317,6 +320,18 @@
   display: flex;
   gap: 1rem;
   padding: 1.25rem;
+  flex: 1;
+}
+
+.entre-product-status-row {
+  min-height: 1.5rem;
+  padding: 0.75rem 1.25rem 0;
+  display: flex;
+  align-items: center;
+}
+
+.entre-product-status-row .entre-status-badge {
+  margin-left: 0;
 }
 
 .entre-product-img {
@@ -404,10 +419,12 @@
 .entre-product-card-actions {
   display: flex;
   border-top: 1px solid var(--border-color);
+  margin-top: auto;
 }
 
 .entre-product-card-actions button {
   flex: 1;
+  min-height: 2.75rem;
   padding: 0.7rem;
   font-size: 0.82rem;
   font-weight: 600;

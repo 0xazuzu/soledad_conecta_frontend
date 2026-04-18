@@ -588,7 +588,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
 }
 
@@ -685,6 +685,14 @@
 .login-card-header {
   text-align: center;
   margin-bottom: 1.15rem;
+}
+
+.login-card-logo {
+  height: 36px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  margin: 0 auto 0.9rem;
 }
 
 .login-icon-wrap {

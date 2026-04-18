@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { getMetrics } from '../services/api';
 import {
   Users,
-  Eye,
   Clock,
   ShoppingBag,
   TrendingUp,
@@ -88,33 +87,70 @@ const MetricsDashboard = () => {
     );
   }
 
-  // Cálculos
-  const dailyVisitors = Array.isArray(metrics?.visitors?.daily) && metrics.visitors.daily.length
-    ? metrics.visitors.daily
-    : [{ day: 'N/D', count: 0 }];
-  const monthlyVisitors = Array.isArray(metrics?.monthlyVisitors) && metrics.monthlyVisitors.length
-    ? metrics.monthlyVisitors
-    : [{ month: 'N/D', count: 0 }];
-  const entrepreneursByCategory = Array.isArray(metrics?.entrepreneursByCategory) && metrics.entrepreneursByCategory.length
-    ? metrics.entrepreneursByCategory
-    : [{ category: 'Sin datos', count: 0 }];
-  const topProducts = Array.isArray(metrics?.topProducts) && metrics.topProducts.length
-    ? metrics.topProducts
-    : [{ id: 'na', title: 'Sin datos', views: 0, category: '-' }];
+  const businessesByCategory = Array.isArray(metrics?.businessesByCategory) && metrics.businessesByCategory.length
+    ? metrics.businessesByCategory
+    : [{ category: 'Sin datos', total: 0 }];
 
-  const maxDaily = Math.max(1, ...dailyVisitors.map((d) => d.count));
-  const maxMonthly = Math.max(1, ...monthlyVisitors.map((m) => m.count));
-  const maxCategoryCount = Math.max(1, ...entrepreneursByCategory.map((c) => c.count));
-  const maxViews = Math.max(1, ...topProducts.map((p) => p.views));
+  const articlesByCategory = Array.isArray(metrics?.articlesByCategory) && metrics.articlesByCategory.length
+    ? metrics.articlesByCategory
+    : [{ category: 'Sin datos', total: 0 }];
 
-  // Categoría con mayor número de emprendimientos
-  const topCategory = entrepreneursByCategory.reduce((prev, curr) =>
-    curr.count > prev.count ? curr : prev
+  const maxBusinessCategory = Math.max(1, ...businessesByCategory.map((item) => item.total));
+  const maxArticleCategory = Math.max(1, ...articlesByCategory.map((item) => item.total));
+
+  const topBusinessCategory = businessesByCategory.reduce((prev, curr) =>
+    curr.total > prev.total ? curr : prev, { category: 'Sin datos', total: 0 }
   );
 
-  const totalEntrepreneursByCategory = entrepreneursByCategory.reduce(
-    (sum, c) => sum + c.count, 0
+  const topArticleCategory = articlesByCategory.reduce((prev, curr) =>
+    curr.total > prev.total ? curr : prev, { category: 'Sin datos', total: 0 }
   );
+
+  const mergedCategorySummary = Object.values(
+    [...businessesByCategory, ...articlesByCategory].reduce((acc, item) => {
+      const key = String(item.category || 'Sin datos').toLowerCase();
+      if (!acc[key]) {
+        acc[key] = {
+          id: key,
+          category: item.category || 'Sin datos',
+          businesses: 0,
+          articles: 0,
+        };
+      }
+
+      const businessMatch = businessesByCategory.some(
+        (business) => String(business.category || '').toLowerCase() === key
+      );
+
+      if (businessMatch) {
+        const businessEntry = businessesByCategory.find(
+          (business) => String(business.category || '').toLowerCase() === key
+        );
+        acc[key].businesses = Number(businessEntry?.total || 0);
+      }
+
+      const articleMatch = articlesByCategory.some(
+        (article) => String(article.category || '').toLowerCase() === key
+      );
+
+      if (articleMatch) {
+        const articleEntry = articlesByCategory.find(
+          (article) => String(article.category || '').toLowerCase() === key
+        );
+        acc[key].articles = Number(articleEntry?.total || 0);
+      }
+
+      return acc;
+    }, {})
+  )
+    .map((item) => ({
+      ...item,
+      total: item.businesses + item.articles,
+    }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 6);
+
+  const maxCombined = Math.max(1, ...mergedCategorySummary.map((item) => item.total));
 
   return (
     <div className="metrics-dashboard container">
@@ -128,50 +164,51 @@ const MetricsDashboard = () => {
 
       {/* ======= KPI CARDS ======= */}
       <div className="metrics-kpi-row">
-        {/* Visitantes totales */}
+        {/* Comerciantes */}
         <div className="metrics-kpi-card">
           <div className="metrics-kpi-icon blue">
-            <Eye size={22} />
-          </div>
-          <div className="metrics-kpi-data">
-            <div className="metrics-kpi-value">
-              {metrics.visitors.total.toLocaleString('es-CO')}
-            </div>
-            <div className="metrics-kpi-label">Visitantes totales</div>
-            <div className="metrics-kpi-sub">
-              <span className="up">+{metrics.visitors.today}</span> hoy
-            </div>
-          </div>
-        </div>
-
-        {/* Emprendedores registrados */}
-        <div className="metrics-kpi-card">
-          <div className="metrics-kpi-icon green">
             <Users size={22} />
           </div>
           <div className="metrics-kpi-data">
             <div className="metrics-kpi-value">
-              {totalEntrepreneursByCategory}
+              {metrics.totalMerchants.toLocaleString('es-CO')}
             </div>
-            <div className="metrics-kpi-label">Emprendedores registrados</div>
+            <div className="metrics-kpi-label">Comerciantes registrados</div>
             <div className="metrics-kpi-sub">
               <UserCheck size={12} />
-              {metrics.registeredEntrepreneurs.active} activos
+              {metrics.activeMerchants.toLocaleString('es-CO')} activos
             </div>
           </div>
         </div>
 
-        {/* Productos publicados */}
+        {/* Negocios */}
         <div className="metrics-kpi-card">
-          <div className="metrics-kpi-icon purple">
+          <div className="metrics-kpi-icon green">
             <ShoppingBag size={22} />
           </div>
           <div className="metrics-kpi-data">
-            <div className="metrics-kpi-value">{metrics.totalProducts}</div>
-            <div className="metrics-kpi-label">Productos publicados</div>
+            <div className="metrics-kpi-value">
+              {metrics.totalBusinesses.toLocaleString('es-CO')}
+            </div>
+            <div className="metrics-kpi-label">Negocios registrados</div>
             <div className="metrics-kpi-sub">
               <Activity size={12} />
-              En la plataforma
+              {metrics.activeBusinesses.toLocaleString('es-CO')} activos
+            </div>
+          </div>
+        </div>
+
+        {/* Artículos */}
+        <div className="metrics-kpi-card">
+          <div className="metrics-kpi-icon purple">
+            <BarChart3 size={22} />
+          </div>
+          <div className="metrics-kpi-data">
+            <div className="metrics-kpi-value">{metrics.totalArticles.toLocaleString('es-CO')}</div>
+            <div className="metrics-kpi-label">Artículos publicados</div>
+            <div className="metrics-kpi-sub">
+              <Activity size={12} />
+              {metrics.activeArticles.toLocaleString('es-CO')} activos
             </div>
           </div>
         </div>
@@ -182,11 +219,11 @@ const MetricsDashboard = () => {
             <Clock size={22} />
           </div>
           <div className="metrics-kpi-data">
-            <div className="metrics-kpi-value">{metrics.avgTimeOnPlatform}</div>
+            <div className="metrics-kpi-value">{metrics.avgSessionTime}</div>
             <div className="metrics-kpi-label">Tiempo promedio</div>
             <div className="metrics-kpi-sub">
               <TrendingUp size={12} />
-              Permanencia en plataforma
+              Duración de sesión
             </div>
           </div>
         </div>
@@ -196,71 +233,71 @@ const MetricsDashboard = () => {
       <div className="metrics-mini-row">
         <div className="metrics-mini-card">
           <div className="metrics-mini-value">
-            {metrics.visitors.thisWeek.toLocaleString('es-CO')}
+            {metrics.activeMerchants.toLocaleString('es-CO')}
           </div>
-          <div className="metrics-mini-label">Visitantes esta semana</div>
+          <div className="metrics-mini-label">Comerciantes activos</div>
         </div>
         <div className="metrics-mini-card">
           <div className="metrics-mini-value">
-            {metrics.visitors.thisMonth.toLocaleString('es-CO')}
+            {metrics.activeBusinesses.toLocaleString('es-CO')}
           </div>
-          <div className="metrics-mini-label">Visitantes este mes</div>
+          <div className="metrics-mini-label">Negocios activos</div>
         </div>
         <div className="metrics-mini-card">
           <div className="metrics-mini-value" style={{ color: '#16a34a' }}>
-            {topCategory.category}
+            {topBusinessCategory.category}
           </div>
           <div className="metrics-mini-label">
-            Categoría líder ({topCategory.count} emprendimientos)
+            Categoría líder ({topBusinessCategory.total} negocios)
           </div>
         </div>
       </div>
 
       {/* ======= CHARTS ROW 1 ======= */}
       <div className="metrics-charts-grid">
-        {/* Visitantes diarios - Bar Chart */}
+        {/* Negocios por categoría - Bar Chart */}
         <div className="metrics-chart-panel">
-          <h3 className="metrics-chart-title">Visitantes por día</h3>
-          <p className="metrics-chart-desc">Tráfico de la última semana</p>
+          <h3 className="metrics-chart-title">Negocios por categoría</h3>
+          <p className="metrics-chart-desc">Distribución de negocios registrados</p>
           <div className="metrics-bar-chart">
-            {dailyVisitors.map((day, i) => (
+            {businessesByCategory.map((item, i) => (
               <div className="metrics-bar-item" key={i}>
                 <div
                   className="metrics-bar"
                   style={{
-                    height: `${(day.count / maxDaily) * 100}%`,
+                    height: `${(item.total / maxBusinessCategory) * 100}%`,
                     background: `linear-gradient(to top, #0066cc, #2997ff)`,
                     minHeight: '8px',
                   }}
                 >
-                  <span className="metrics-bar-tooltip">{day.count} visitas</span>
+                  <span className="metrics-bar-tooltip">{item.total} negocios</span>
                 </div>
-                <span className="metrics-bar-label">{day.day}</span>
+                <span className="metrics-bar-label">{item.category}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Visitantes mensuales - Bar Chart */}
+        {/* Artículos por categoría - Bar Chart */}
         <div className="metrics-chart-panel">
-          <h3 className="metrics-chart-title">Tendencia mensual</h3>
-          <p className="metrics-chart-desc">Visitantes por mes</p>
+          <h3 className="metrics-chart-title">Artículos por categoría</h3>
+          <p className="metrics-chart-desc">Inventario por sector</p>
           <div className="metrics-bar-chart">
-            {monthlyVisitors.map((month, i) => (
+            {articlesByCategory.map((item, i) => (
               <div className="metrics-bar-item" key={i}>
                 <div
                   className="metrics-bar"
                   style={{
-                    height: `${(month.count / maxMonthly) * 100}%`,
+                    height: `${(item.total / maxArticleCategory) * 100}%`,
                     background: `linear-gradient(to top, #16a34a, #4ade80)`,
                     minHeight: '8px',
                   }}
                 >
                   <span className="metrics-bar-tooltip">
-                    {month.count.toLocaleString('es-CO')} visitas
+                    {item.total.toLocaleString('es-CO')} artículos
                   </span>
                 </div>
-                <span className="metrics-bar-label">{month.month}</span>
+                <span className="metrics-bar-label">{item.category}</span>
               </div>
             ))}
           </div>
@@ -269,16 +306,16 @@ const MetricsDashboard = () => {
 
       {/* ======= CHARTS ROW 2 ======= */}
       <div className="metrics-charts-grid">
-        {/* Emprendedores por categoría - Horizontal Bars */}
+        {/* Negocios por categoría - Horizontal Bars */}
         <div className="metrics-chart-panel">
           <h3 className="metrics-chart-title">
             <BarChart3 size={18} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '6px' }} />
-            Emprendedores por categoría
+            Ranking de negocios por categoría
           </h3>
-          <p className="metrics-chart-desc">Distribución de emprendimientos registrados</p>
+          <p className="metrics-chart-desc">Categorías con mayor presencia comercial</p>
           <div className="metrics-h-bar-chart">
-            {entrepreneursByCategory
-              .sort((a, b) => b.count - a.count)
+            {[...businessesByCategory]
+              .sort((a, b) => b.total - a.total)
               .map((cat, i) => (
                 <div className="metrics-h-bar-row" key={i}>
                   <span className="metrics-h-bar-name">{cat.category}</span>
@@ -286,11 +323,11 @@ const MetricsDashboard = () => {
                     <div
                       className="metrics-h-bar-fill"
                       style={{
-                        width: `${(cat.count / maxCategoryCount) * 100}%`,
+                        width: `${(cat.total / maxBusinessCategory) * 100}%`,
                         backgroundColor: categoryColors[i % categoryColors.length],
                       }}
                     >
-                      <span className="metrics-h-bar-value">{cat.count}</span>
+                      <span className="metrics-h-bar-value">{cat.total}</span>
                     </div>
                   </div>
                 </div>
@@ -298,42 +335,40 @@ const MetricsDashboard = () => {
           </div>
         </div>
 
-        {/* Productos más consultados - Table */}
+        {/* Resumen combinado por categoría */}
         <div className="metrics-chart-panel">
-          <h3 className="metrics-chart-title">Productos más consultados</h3>
-          <p className="metrics-chart-desc">Top 5 por número de visitas</p>
+          <h3 className="metrics-chart-title">Resumen por categoría</h3>
+          <p className="metrics-chart-desc">Comparativo entre negocios y artículos</p>
           <table className="metrics-top-table">
             <thead>
               <tr>
                 <th style={{ width: '45px' }}>#</th>
-                <th>Producto</th>
-                <th style={{ width: '55px' }}>Cat.</th>
-                <th>Visitas</th>
+                <th>Categoría</th>
+                <th style={{ width: '85px' }}>Negocios</th>
+                <th>Artículos</th>
               </tr>
             </thead>
             <tbody>
-              {topProducts.map((product, i) => {
+              {mergedCategorySummary.map((item, i) => {
                 const rankClass =
                   i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'default';
                 return (
-                  <tr key={product.id}>
+                  <tr key={item.id}>
                     <td>
                       <span className={`metrics-rank ${rankClass}`}>{i + 1}</span>
                     </td>
-                    <td style={{ fontWeight: 500 }}>{product.title}</td>
-                    <td>
-                      <span className="metrics-category-badge">{product.category}</span>
-                    </td>
+                    <td style={{ fontWeight: 500 }}>{item.category}</td>
+                    <td>{item.businesses.toLocaleString('es-CO')}</td>
                     <td>
                       <div className="metrics-views-bar">
                         <div className="metrics-views-track">
                           <div
                             className="metrics-views-fill"
-                            style={{ width: `${(product.views / maxViews) * 100}%` }}
+                            style={{ width: `${(item.total / maxCombined) * 100}%` }}
                           />
                         </div>
                         <span className="metrics-views-count">
-                          {product.views.toLocaleString('es-CO')}
+                          {item.articles.toLocaleString('es-CO')}
                         </span>
                       </div>
                     </td>
@@ -342,6 +377,9 @@ const MetricsDashboard = () => {
               })}
             </tbody>
           </table>
+          <p className="metrics-chart-desc" style={{ marginTop: '0.85rem' }}>
+            Categoría líder en artículos: <strong>{topArticleCategory.category}</strong> ({topArticleCategory.total})
+          </p>
         </div>
       </div>
     </div>

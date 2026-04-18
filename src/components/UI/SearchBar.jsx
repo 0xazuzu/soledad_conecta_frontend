@@ -85,7 +85,7 @@ const SearchBar = ({ value, onChange, onSubmit, placeholder = "Buscar...", isLoc
     setViewAllPressed(true);
     setShowDropdown(false);
     viewAllTimerRef.current = window.setTimeout(() => {
-      navigate(`/search?q=${encodeURIComponent(value)}`);
+      navigate(`/buscar?q=${encodeURIComponent(value)}`);
       setViewAllPressed(false);
       viewAllTimerRef.current = null;
     }, 140);

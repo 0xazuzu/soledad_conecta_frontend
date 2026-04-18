@@ -1,6 +1,6 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { 
   validateSession, 
@@ -18,21 +18,38 @@ import {
  */
 export function useTokenValidation() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentUser, logout, addToast } = useAppContext();
   const [accountBlockedReason, setAccountBlockedReason] = useState(null);
+  const handlingInvalidSessionRef = useRef(false);
+
+  const safeNavigateToLogin = useCallback(() => {
+    // Evita replace redundante cuando ya estamos en la pantalla de login.
+    if (location.pathname === '/iniciar-sesion') return;
+    navigate('/iniciar-sesion', { replace: true });
+  }, [navigate, location.pathname]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      handlingInvalidSessionRef.current = false;
+    }
+  }, [currentUser]);
   
   // Validación inmediata
   useEffect(() => {
     const validation = validateSession();
     
     if (!validation.valid && currentUser) {
+      if (handlingInvalidSessionRef.current) return;
+
       let reason = validation.reason;
       switch (reason) {
         case 'TOKEN_EXPIRED':
           addToast('Tu sesión ha expirado. Por favor inicia sesión nuevamente.', 'warning', 4000);
           break;
         case 'USER_SUSPENDED':
-                    // eslint-disable-next-line react-hooks/set-state-in-effect
+          handlingInvalidSessionRef.current = true;
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setAccountBlockedReason('ADMIN_BLOCKED');
           return; // No redirigir aún, mostrar el modal primero
         case 'PASSCODE_REQUIRED':
@@ -46,12 +63,14 @@ export function useTokenValidation() {
       }
       
       // Logout local y redirigir
+      handlingInvalidSessionRef.current = true;
       (async () => {
         await logout();
-        navigate('/iniciar-sesion', { replace: true });
+        safeNavigateToLogin();
+        handlingInvalidSessionRef.current = false;
       })();
     }
-  }, [currentUser, logout, navigate, addToast]);
+  }, [currentUser, logout, addToast, safeNavigateToLogin]);
   
   useEffect(() => {
     const interval = setInterval(() => {
@@ -63,18 +82,22 @@ export function useTokenValidation() {
       const validation = validateSession();
       
       if (!validation.valid) {
+        if (handlingInvalidSessionRef.current) return;
+
         console.warn('[useTokenValidation] Sesión inválida detectada en validación periódica:', validation.reason);
-                // Si es suspensión de usuario, mostrar modal primero
-                if (validation.reason === 'USER_SUSPENDED') {
-                  setAccountBlockedReason('ADMIN_BLOCKED');
-                  return;
-                }
+        // Si es suspensión de usuario, mostrar modal primero
+        if (validation.reason === 'USER_SUSPENDED') {
+          handlingInvalidSessionRef.current = true;
+          setAccountBlockedReason('ADMIN_BLOCKED');
+          return;
+        }
         
-                // Para otros casos, logout normal
+        // Para otros casos, logout normal
+        handlingInvalidSessionRef.current = true;
         
         (async () => {
           await logout();
-          navigate('/iniciar-sesion', { replace: true });
+          safeNavigateToLogin();
           
           switch (validation.reason) {
             case 'TOKEN_EXPIRED':
@@ -86,28 +109,33 @@ export function useTokenValidation() {
             default:
               break;
           }
+          handlingInvalidSessionRef.current = false;
         })();
       }
     }, 30 * 1000); // 30 segundos
     
     return () => clearInterval(interval);
-  }, [currentUser, logout, navigate, addToast]);
+  }, [currentUser, logout, addToast, safeNavigateToLogin]);
   
   // Escucha eventos de logout desde otras tabs
   useEffect(() => {
     const handleAuthLogout = (event) => {
+      if (handlingInvalidSessionRef.current) return;
+
       const reason = event.detail?.reason;
       console.warn('[useTokenValidation] Logout from another tab. Reason:', reason);
       
       if (reason === 'USER_SUSPENDED') {
+        handlingInvalidSessionRef.current = true;
         setAccountBlockedReason('ADMIN_BLOCKED');
         return;
       }
       
+      handlingInvalidSessionRef.current = true;
       
       (async () => {
         await logout();
-        navigate('/iniciar-sesion', { replace: true });
+        safeNavigateToLogin();
         
         if (reason === 'TOKEN_EXPIRED') {
           addToast('Tu sesión ha expirado.', 'warning');
@@ -115,12 +143,13 @@ export function useTokenValidation() {
         if (reason === 'PASSCODE_REQUIRED') {
           addToast('Debes cambiar la contraseña temporal antes de ingresar.', 'warning', 4500);
         }
+        handlingInvalidSessionRef.current = false;
       })();
     };
     
     window.addEventListener('auth:logout', handleAuthLogout);
     return () => window.removeEventListener('auth:logout', handleAuthLogout);
-  }, [logout, navigate, addToast]);
+  }, [logout, addToast, safeNavigateToLogin]);
   
   // Función para validar manualmente (útil antes de operaciones críticas)
   const manualValidate = useCallback(() => {
@@ -145,8 +174,8 @@ export function useTokenValidation() {
   const handleAccountBlocked = useCallback(async () => {
     await logout();
     setAccountBlockedReason(null);
-    navigate('/iniciar-sesion', { replace: true });
-  }, [logout, navigate]);
+    safeNavigateToLogin();
+  }, [logout, safeNavigateToLogin]);
   
   return { 
     manualValidate, 

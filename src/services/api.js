@@ -575,107 +575,90 @@ async function apiGet(path, options = {}) {
 /** Artículo API → producto en el shape del frontend */
 export function normalizeArticle(raw) {
   if (!raw) return null;
-  const businessId = raw.business_id ?? raw.businessId;
-  const mainImageUrl = raw.mainImage?.image_url ?? raw.mainImage?.imageUrl ?? null;
+  const source = raw.article ?? raw.product ?? raw.item ?? raw;
+  const businessId = source.business_id ?? source.businessId ?? raw.business_id ?? raw.businessId;
+  const mainImageUrl =
+    source.mainImage?.image_url ??
+    source.mainImage?.imageUrl ??
+    raw.mainImage?.image_url ??
+    raw.mainImage?.imageUrl ??
+    null;
+  const rawState = source.state ?? raw.state;
+  const numericState = Number(rawState);
+  const normalizedState = numericState === 1 ? 1 : 0;
   
-  // Mapear disabled_by_admin del API (0 o 1)
-  const disabledByAdmin = raw.disabled_by_admin === 1 || raw.disabled_by_admin === true || raw.hidden_by_admin === true;
+  // Regla principal: disabled_by_admin = 1 implica oculto/desactivado por admin.
+  const disabledByAdmin =
+    Number(source.disabled_by_admin ?? raw.disabled_by_admin) === 1 ||
+    (source.disabled_by_admin ?? raw.disabled_by_admin) === true ||
+    source.hidden_by_admin === true ||
+    raw.hidden_by_admin === true;
   
-  const hiddenByAdmin =
-    disabledByAdmin ||
-    raw.hiddenByAdmin === true ||
-    raw.admin_hidden === true ||
-    raw.visibility_source === 'admin' ||
-    raw.hidden_by === 'admin';
+  const hiddenByAdmin = disabledByAdmin;
   const visibilitySource = hiddenByAdmin
     ? 'admin'
-    : (raw.visibility_source ?? raw.hidden_by ?? null);
+    : (source.visibility_source ?? raw.visibility_source ?? source.hidden_by ?? raw.hidden_by ?? null);
   
-  // El estado activo se determina SOLO por el campo state: 1 = activo, 0 = inactivo
-  const isActive = Number(raw.state) === 1;
+  // Regla principal: state 1 = activo, state 0 = oculto.
+  const isActive = normalizedState === 1;
   
   return {
-    id: raw.id,
+    id: source.id ?? raw.id,
     hiddenByAdmin,
     disabledByAdmin,
     visibilitySource,
-    title: raw.name ?? raw.title ?? '',
-    description: raw.description ?? '',
-    price: Number(raw.price),
-    stock: Number(raw.quantity ?? raw.stock ?? 0),
+    title: source.name ?? source.title ?? raw.name ?? raw.title ?? '',
+    description: source.description ?? raw.description ?? '',
+    price: Number(source.price ?? raw.price),
+    stock: Number(source.quantity ?? source.stock ?? raw.quantity ?? raw.stock ?? 0),
     businessId,
     sellerId: businessId,
-    state: raw.state,
+    state: normalizedState,
     isActive,
-    category: normalizeCategoryId(raw.category, 'services'),
-    views: Number(raw.views ?? raw.view_count ?? raw.viewCount ?? raw.visits ?? 0) || 0,
-    imageUrl: resolveMediaUrl(mainImageUrl ?? raw.image_url ?? raw.imageUrl ?? null),
+    category: normalizeCategoryId(source.category ?? raw.category, 'services'),
+    views: Number(source.views ?? source.view_count ?? source.viewCount ?? source.visits ?? raw.views ?? raw.view_count ?? raw.viewCount ?? raw.visits ?? 0) || 0,
+    imageUrl: resolveMediaUrl(mainImageUrl ?? source.image_url ?? source.imageUrl ?? raw.image_url ?? raw.imageUrl ?? null),
   };
 }
 
-function defaultDailyVisitors() {
-  return [
-    { day: 'Lun', count: 0 },
-    { day: 'Mar', count: 0 },
-    { day: 'Mie', count: 0 },
-    { day: 'Jue', count: 0 },
-    { day: 'Vie', count: 0 },
-    { day: 'Sab', count: 0 },
-    { day: 'Dom', count: 0 },
-  ];
-}
+function normalizeCategoryTotals(list) {
+  if (!Array.isArray(list)) return [];
 
-function defaultMonthlyVisitors() {
-  return [
-    { month: 'Ene', count: 0 },
-    { month: 'Feb', count: 0 },
-    { month: 'Mar', count: 0 },
-    { month: 'Abr', count: 0 },
-    { month: 'May', count: 0 },
-    { month: 'Jun', count: 0 },
-  ];
-}
-
-function formatDurationFromSeconds(totalSeconds) {
-  const seconds = Math.max(0, Number(totalSeconds) || 0);
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  if (mins <= 0) return `${secs}s`;
-  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+  return list
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const entries = Object.entries(item);
+      if (!entries.length) return null;
+      const [category, total] = entries[0];
+      return {
+        category: String(category || 'Sin categoria').trim() || 'Sin categoria',
+        total: Number(total) || 0,
+      };
+    })
+    .filter(Boolean);
 }
 
 function normalizeAnalyticsSummary(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
-  const daily = Array.isArray(raw.dailyVisitors)
-    ? raw.dailyVisitors.map((d) => ({
-      day: String(d.day ?? d.label ?? ''),
-      count: Number(d.count ?? d.value ?? 0) || 0,
-    })).filter((d) => d.day)
-    : [];
-
-  const monthly = Array.isArray(raw.monthlyVisitors)
-    ? raw.monthlyVisitors.map((m) => ({
-      month: String(m.month ?? m.label ?? ''),
-      count: Number(m.count ?? m.value ?? 0) || 0,
-    })).filter((m) => m.month)
-    : [];
+  const results = raw.results ?? raw.result ?? raw.data ?? raw;
+  if (!results || typeof results !== 'object') return null;
 
   return {
-    visitors: {
-      total: Number(raw.totalVisitors ?? raw.visitors?.total ?? 0) || 0,
-      today: Number(raw.todayVisitors ?? raw.visitors?.today ?? 0) || 0,
-      thisWeek: Number(raw.weekVisitors ?? raw.visitors?.thisWeek ?? 0) || 0,
-      thisMonth: Number(raw.monthVisitors ?? raw.visitors?.thisMonth ?? 0) || 0,
-      daily: daily.length ? daily : defaultDailyVisitors(),
-    },
-    monthlyVisitors: monthly.length ? monthly : defaultMonthlyVisitors(),
-    avgTimeSeconds: Number(raw.avgTimeSeconds ?? raw.avgSessionDuration ?? 0) || 0,
+    totalMerchants: Number(results.total_comerciantes?.total ?? 0) || 0,
+    activeMerchants: Number(results.comerciantes_activos?.total ?? 0) || 0,
+    totalBusinesses: Number(results.total_negocios?.total ?? 0) || 0,
+    activeBusinesses: Number(results.negocios_activos?.total ?? 0) || 0,
+    totalArticles: Number(results.total_articulos?.total ?? 0) || 0,
+    activeArticles: Number(results.articulos_activos?.total ?? 0) || 0,
+    businessesByCategory: normalizeCategoryTotals(results.total_negocios_por_categoria?.resultado),
+    articlesByCategory: normalizeCategoryTotals(results.total_articulos_por_categoria?.resultado),
+    avgSessionTime: String(results.tiempoPromedioSesion ?? 'N/D'),
   };
 }
 
 async function getAnalyticsSummary() {
-  const candidates = ['/analytics/get-report', '/admin/analytics/get-report', '/admin/metrics', '/metrics', '/analytics/summary'];
+  const candidates = [ENDPOINTS.analytics.report, '/admin/analytics/get-report', '/admin/metrics', '/metrics', '/analytics/summary'];
 
   for (const path of candidates) {
     const json = await apiGet(path);
@@ -700,6 +683,12 @@ export function normalizeBusiness(raw) {
       rrss = {};
     }
   }
+
+  const rawState = raw.state ?? raw.is_active ?? raw.isActive;
+  const numericState = Number(rawState);
+  const normalizedState = Number.isFinite(numericState)
+    ? (numericState === 1 ? 1 : 0)
+    : (raw.is_active === false || raw.isActive === false ? 0 : 1);
 
   return {
     id: raw.id,
@@ -726,7 +715,8 @@ export function normalizeBusiness(raw) {
       raw.mainImage?.imageUrl ??
       ''
     ),
-    isActive: raw.state === 1 || raw.is_active !== false || raw.isActive !== false,
+    state: normalizedState,
+    isActive: normalizedState === 1,
   };
 }
 
@@ -795,15 +785,11 @@ export const getProducts = async (options = {}) => {
  * Utilizado por el AdminDashboard para ver todos los artículos incluyendo inactivos.
  */
 export const getProductsAdmin = async () => {
-  const candidates = [ENDPOINTS.articles.adminList, ENDPOINTS.articles.adminListLegacy];
-
-  for (const path of candidates) {
-    const json = await apiGet(path, { withAuth: true });
-    if (json == null) continue;
-    const rows = unwrapResults(json);
-    if (rows.length) {
-      return rows.map(normalizeArticle).filter(Boolean);
-    }
+  const json = await apiGet(ENDPOINTS.articles.adminList, { withAuth: true });
+  if (json == null) return [];
+  const rows = unwrapResults(json);
+  if (rows.length) {
+    return rows.map(normalizeArticle).filter(Boolean);
   }
 
   return [];
@@ -811,19 +797,39 @@ export const getProductsAdmin = async () => {
 
 export const getProductsByBusiness = async (businessId, options = {}) => {
   const id = parseInt(businessId, 10);
-  if (options.includeInactive === true) {
-    const allProducts = await getProducts({ includeInactive: true });
-    return allProducts.filter((product) => product.businessId === id);
+  const endpointCandidates = [
+    ENDPOINTS.businesses.articleList(id),
+    ENDPOINTS.businesses.products(id),
+  ];
+  const attempts = [
+    { withAuth: true, allowAnonymousRetry: false },
+    { withAuth: false, allowAnonymousRetry: false },
+  ];
+
+  for (const endpoint of endpointCandidates) {
+    for (const requestOptions of attempts) {
+      const json = await apiGet(endpoint, requestOptions);
+      if (!json) continue;
+
+      const rows = unwrapResults(json).filter((a) => {
+        if (options.includeInactive === true) return true;
+
+        const state = Number(a.state);
+        const quantity = Number(a.quantity);
+        return state === 1 && quantity > 0;
+      });
+
+      const mapped = rows.map(normalizeArticle).filter(Boolean);
+      if (mapped.length) return mapped;
+    }
   }
 
-  const json = await apiGet(ENDPOINTS.businesses.products(id), { withAuth: false, allowAnonymousRetry: false });
-  if (json) {
-    const rows = unwrapResults(json).filter((a) => options.includeInactive === true || (a.state === 1 && Number(a.quantity) > 0));
-    const mapped = rows.map(normalizeArticle).filter(Boolean);
-    if (mapped.length) return mapped;
+  if (options.includeInactive === true) {
+    return [];
   }
+
   const all = await getProducts({ includeInactive: options.includeInactive === true });
-  return all.filter((p) => p.businessId === id);
+  return all.filter((p) => Number(p.businessId) === id);
 };
 
 export const getProductById = async (productId) => {
@@ -903,6 +909,8 @@ export const createProduct = async (productData) => {
     category: productData?.category || 'general',
     sellerId: productData?.sellerId,
     businessId: productData?.businessId ?? null,
+    disabledByAdmin: 0,
+    hiddenByAdmin: false,
     state: 1,
     isActive: true,
     imageUrl: productData?.images?.[0]?.preview ?? null,
@@ -1016,6 +1024,10 @@ export const updateProduct = async (productId, productData) => {
     if (normalized) return normalized;
   }
 
+  const fallbackState = productData?.state != null
+    ? Number(productData.state)
+    : (productData?.isActive === false ? 0 : 1);
+
   return {
     id,
     title: name,
@@ -1025,8 +1037,10 @@ export const updateProduct = async (productId, productData) => {
     category,
     sellerId: productData?.sellerId,
     businessId: productData?.businessId ?? null,
-    state: productData?.isActive === false ? 0 : 1,
-    isActive: productData?.isActive !== false,
+    disabledByAdmin: Number(productData?.disabledByAdmin) === 1 ? 1 : 0,
+    hiddenByAdmin: productData?.hiddenByAdmin === true,
+    state: Number.isFinite(fallbackState) ? fallbackState : 0,
+    isActive: Number.isFinite(fallbackState) ? fallbackState === 1 : false,
     imageUrl: currentImageUrl || null,
     images: productData?.images ?? [],
   };
@@ -1104,13 +1118,11 @@ export const updateAdminProductStatus = async (productId, isActive) => {
   const endpointCandidates = isActive
     ? [
       `${API_BASE}${ENDPOINTS.products.adminEnable}`,
-      `${API_BASE}/admin/business/manage/enable`,
-      `${API_BASE}${ENDPOINTS.products.adminEnableLegacy}`,
+      `${API_BASE}${ENDPOINTS.products.myEnable}`,
     ]
     : [
       `${API_BASE}${ENDPOINTS.products.adminDisable}`,
-      `${API_BASE}/admin/business/manage/disable`,
-      `${API_BASE}${ENDPOINTS.products.adminDisableLegacy}`,
+      `${API_BASE}${ENDPOINTS.products.myDisable}`,
     ];
   const payload = {
     article_id: id,
@@ -1205,32 +1217,23 @@ export const searchBusinesses = async (query) => {
 // ----------------------------------------
 
 export const getUsers = async () => {
-  const candidates = [ENDPOINTS.users.list, ENDPOINTS.users.listLegacy];
+  const res = await fetch(`${API_BASE}${ENDPOINTS.users.list}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('No autorizado. Inicia sesión nuevamente.');
+    }
+    throw new Error('No se pudo cargar la lista de usuarios.');
+  }
+
+  const text = await res.text();
   let json = null;
-
-  for (const path of candidates) {
-    const res = await fetch(`${API_BASE}${path}`, {
-      headers: getAuthHeaders(),
-    });
-
-    if (!res.ok) {
-      if (res.status === 404) {
-        continue;
-      }
-      if (res.status === 401 || res.status === 403) {
-        throw new Error('No autorizado. Inicia sesión nuevamente.');
-      }
-      throw new Error('No se pudo cargar la lista de usuarios.');
-    }
-
-    const text = await res.text();
-    try {
-      json = text ? JSON.parse(text) : null;
-    } catch {
-      return [];
-    }
-
-    if (json) break;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    return [];
   }
 
   if (!json) return [];
@@ -1258,8 +1261,6 @@ export const getUsers = async () => {
 export const updateUser = async (userId, data) => {
   const endpointCandidates = [
     `${API_BASE}${ENDPOINTS.users.update(userId)}`,
-    `${API_BASE}/admin/edit-user/${userId}`,
-    `${API_BASE}${ENDPOINTS.users.updateLegacy}`,
   ];
 
   let lastError = null;
@@ -1308,11 +1309,9 @@ const updateUserStatus = async (userId, isActive) => {
   const endpointCandidates = isActive
     ? [
       `${API_BASE}${ENDPOINTS.users.enable(id)}`,
-      `${API_BASE}${ENDPOINTS.users.enableLegacy(id)}`,
     ]
     : [
       `${API_BASE}${ENDPOINTS.users.disable(id)}`,
-      `${API_BASE}${ENDPOINTS.users.disableLegacy(id)}`,
     ];
   const payload = { id, target_id: id, state: isActive ? 1 : 0 };
 
@@ -1605,13 +1604,9 @@ export const updateBusinessStatus = async (businessId, isActive) => {
   const endpointCandidates = isActive
     ? [
       `${API_BASE}${ENDPOINTS.businesses.adminEnable}`,
-      `${API_BASE}/admin/business/manage/enable`,
-      `${API_BASE}${ENDPOINTS.businesses.adminEnableLegacy}`,
     ]
     : [
       `${API_BASE}${ENDPOINTS.businesses.adminDisable}`,
-      `${API_BASE}/admin/business/manage/disable`,
-      `${API_BASE}${ENDPOINTS.businesses.adminDisableLegacy}`,
     ];
   const payload = {
     business_id: id,
@@ -1686,65 +1681,24 @@ export const getCategories = async () => {
 // ----------------------------------------
 
 export const getMetrics = async () => {
-  const [products, users, businesses, analyticsSummary] = await Promise.all([
-    getProducts({ includeInactive: true }),
-    getUsers().catch(() => []),
-    getBusinesses().catch(() => []),
-    getAnalyticsSummary().catch(() => null),
-  ]);
+  const analyticsSummary = await getAnalyticsSummary().catch(() => null);
 
-  const entrepreneurs = users.filter((u) => mapApiRole(u.role) === 'comerciante');
-  const totalEntrepreneurs = entrepreneurs.length;
-  const activeEntrepreneurs = entrepreneurs.filter((u) => u.state === 1 || u.isActive).length;
+  if (!analyticsSummary) {
+    return {
+      totalMerchants: 0,
+      activeMerchants: 0,
+      totalBusinesses: 0,
+      activeBusinesses: 0,
+      totalArticles: 0,
+      activeArticles: 0,
+      businessesByCategory: [],
+      articlesByCategory: [],
+      avgSessionTime: 'N/D',
+    };
+  }
 
-  const byCategory = businesses.reduce((acc, business) => {
-    const key = business?.sector?.trim() || 'Sin categoria';
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {});
-
-  const entrepreneursByCategory = Object.entries(byCategory)
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count);
-
-  const topProducts = [...products]
-    .sort((a, b) => (b.views || 0) - (a.views || 0))
-    .slice(0, 5)
-    .map((product) => ({
-      id: product.id,
-      title: product.title,
-      views: Number(product.views || 0),
-      category: product.category,
-    }));
-
-  const visitors = analyticsSummary?.visitors ?? {
-    total: 0,
-    today: 0,
-    thisWeek: 0,
-    thisMonth: 0,
-    daily: defaultDailyVisitors(),
-  };
-
-  const avgTimeSeconds = analyticsSummary?.avgTimeSeconds ?? 0;
-
-  return {
-    visitors,
-    avgTimeOnPlatform: avgTimeSeconds > 0 ? formatDurationFromSeconds(avgTimeSeconds) : 'N/D',
-    avgTimeSeconds,
-    topProducts,
-    entrepreneursByCategory,
-    monthlyVisitors: analyticsSummary?.monthlyVisitors ?? defaultMonthlyVisitors(),
-    registeredEntrepreneurs: {
-      total: totalEntrepreneurs,
-      active: activeEntrepreneurs,
-    },
-    totalProducts: products.length,
-  };
+  return analyticsSummary;
 };
-
-// ----------------------------------------
-// CRUD ADMIN: USUARIOS
-// ----------------------------------------
 
 export const createUser = async (userData) => {
   const endpoint = `${API_BASE}${ENDPOINTS.users.create}`;
@@ -1924,39 +1878,30 @@ export const getPqrs = async () => {
 
 export const getPqrsAdmin = async (filters = {}) => {
   try {
-    const candidates = [ENDPOINTS.pqrs.adminList, ENDPOINTS.pqrs.adminListLegacy];
+    const url = new URL(`${API_BASE}${ENDPOINTS.pqrs.adminList}`);
 
-    for (const path of candidates) {
-      const url = new URL(`${API_BASE}${path}`);
-
-      if (filters.status) {
-        url.searchParams.append('status', filters.status);
-      }
-      if (filters.type) {
-        url.searchParams.append('type', filters.type);
-      }
-
-      const response = await fetch(url.toString(), {
-        method: 'GET',
-        headers: getAuthHeaders({
-          'Content-Type': 'application/json',
-        }),
-      });
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          continue;
-        }
-        const errorData = await response.json();
-        console.error('Error en getPqrsAdmin:', errorData.message || 'Error al obtener PQRSs');
-        return [];
-      }
-
-      const result = await response.json();
-      return Array.isArray(result.results) ? result.results : [];
+    if (filters.status) {
+      url.searchParams.append('status', filters.status);
+    }
+    if (filters.type) {
+      url.searchParams.append('type', filters.type);
     }
 
-    return [];
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: getAuthHeaders({
+        'Content-Type': 'application/json',
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('Error en getPqrsAdmin:', errorData.message || 'Error al obtener PQRSs');
+      return [];
+    }
+
+    const result = await response.json();
+    return Array.isArray(result.results) ? result.results : [];
   } catch (error) {
     console.error('Error en getPqrsAdmin:', error);
     return [];

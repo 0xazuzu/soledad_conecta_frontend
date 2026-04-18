@@ -27,6 +27,7 @@ import {
   RefreshCcw
 } from 'lucide-react';
 import Skeleton, { ProductCardSkeleton, ProductScrollSkeleton } from '../components/UI/Skeleton';
+import scLogo from '../assets/sc-logo.svg';
 import './Home.css';
 
 const iconMap = {
@@ -195,6 +196,12 @@ const Home = () => {
                 </Link>
               </div>
             </div>
+            <img
+              src={scLogo}
+              alt=""
+              className="home-banner-diagonal-logo"
+              aria-hidden="true"
+            />
           </div>
         </div>
       </section>
