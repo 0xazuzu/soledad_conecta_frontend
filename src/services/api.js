@@ -975,6 +975,7 @@ export const createProduct = async (productData) => {
   const description = productData?.description ?? '';
   const quantity = String(parseInt(productData?.stock ?? productData?.quantity ?? 0, 10) || 0);
   const price = String(Number(productData?.price ?? 0) || 0);
+  const categoryForApi = normalizeBusinessSector(productData?.category, 'servicios');
   const imageFile = productData?.images?.find((img) => img?.file instanceof File)?.file ?? null;
 
   if (!name) {
@@ -989,6 +990,8 @@ export const createProduct = async (productData) => {
   formData.append('description', description);
   formData.append('quantity', quantity);
   formData.append('price', price);
+  formData.append('category', categoryForApi);
+  formData.append('sector', categoryForApi);
   formData.append('image', imageFile);
 
   const res = await fetch(`${API_BASE}${ENDPOINTS.products.myCreate}`, {
@@ -1017,7 +1020,7 @@ export const createProduct = async (productData) => {
     description,
     price: Number(price),
     stock: Number(quantity),
-    category: productData?.category || 'general',
+    category: categoryForApi,
     sellerId: productData?.sellerId,
     businessId: productData?.businessId ?? null,
     disabledByAdmin: 0,
@@ -1035,7 +1038,7 @@ export const updateProduct = async (productId, productData) => {
   const description = productData?.description ?? '';
   const quantity = String(parseInt(productData?.stock ?? productData?.quantity ?? 0, 10) || 0);
   const price = String(Number(productData?.price ?? 0) || 0);
-  const category = productData?.category ?? 'general';
+  const categoryForApi = normalizeBusinessSector(productData?.category, 'servicios');
   const imageFile = productData?.images?.find((img) => img?.file instanceof File)?.file ?? null;
   const currentImageUrl = productData?.imageUrl ?? productData?.images?.[0]?.preview ?? '';
 
@@ -1052,7 +1055,8 @@ export const updateProduct = async (productId, productData) => {
     description,
     quantity,
     price,
-    category,
+    category: categoryForApi,
+    sector: categoryForApi,
     imageUrl: currentImageUrl || null,
   };
 
