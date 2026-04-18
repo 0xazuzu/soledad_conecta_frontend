@@ -622,14 +622,60 @@ export function normalizeArticle(raw) {
 }
 
 function normalizeCategoryTotals(list) {
-  if (!Array.isArray(list)) return [];
+  if (!list) return [];
 
-  return list
+  const items = Array.isArray(list)
+    ? list.flatMap((item) => {
+        if (item && typeof item === 'object' && Array.isArray(item.resultado)) {
+          return item.resultado;
+        }
+        return [item];
+      })
+    : typeof list === 'object'
+      ? Array.isArray(list.resultado)
+        ? list.resultado
+        : Object.entries(list).map(([category, total]) => ({ category, total }))
+      : [];
+
+  return items
     .map((item) => {
-      if (!item || typeof item !== 'object') return null;
-      const entries = Object.entries(item);
-      if (!entries.length) return null;
-      const [category, total] = entries[0];
+      if (item == null) return null;
+
+      if (Array.isArray(item) && item.length >= 2) {
+        const [category, total] = item;
+        return {
+          category: String(category || 'Sin categoria').trim() || 'Sin categoria',
+          total: Number(total) || 0,
+        };
+      }
+
+      if (typeof item !== 'object') return null;
+
+      const entries = Object.entries(item).filter(([key]) => key !== 'resultado');
+      if (entries.length === 1) {
+        const [category, total] = entries[0];
+        return {
+          category: String(category || 'Sin categoria').trim() || 'Sin categoria',
+          total: Number(total) || 0,
+        };
+      }
+
+      const category =
+        item.category ??
+        item.categoria ??
+        item.name ??
+        item.nombre ??
+        item.key ??
+        item.id ??
+        'Sin categoria';
+      const total =
+        item.total ??
+        item.count ??
+        item.cantidad ??
+        item.value ??
+        item.items ??
+        0;
+
       return {
         category: String(category || 'Sin categoria').trim() || 'Sin categoria',
         total: Number(total) || 0,
@@ -651,8 +697,8 @@ function normalizeAnalyticsSummary(raw) {
     activeBusinesses: Number(results.negocios_activos?.total ?? 0) || 0,
     totalArticles: Number(results.total_articulos?.total ?? 0) || 0,
     activeArticles: Number(results.articulos_activos?.total ?? 0) || 0,
-    businessesByCategory: normalizeCategoryTotals(results.total_negocios_por_categoria?.resultado),
-    articlesByCategory: normalizeCategoryTotals(results.total_articulos_por_categoria?.resultado),
+    businessesByCategory: normalizeCategoryTotals(results.total_negocios_por_categoria),
+    articlesByCategory: normalizeCategoryTotals(results.total_articulos_por_categoria),
     avgSessionTime: String(results.tiempoPromedioSesion ?? 'N/D'),
   };
 }
