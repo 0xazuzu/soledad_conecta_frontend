@@ -6,7 +6,8 @@ import { useAppContext } from '../../context/AppContext';
 import SearchBar from '../UI/SearchBar';
 import Modal from '../UI/Modal';
 import Button from '../UI/Button';
-import soledadConectaLogo from '../../assets/soledad-conecta.webp';
+import soledadConectaLightLogo from '../../assets/soledad-conecta-light.webp';
+import soledadConectaDarkLogo from '../../assets/soledad-conecta-dark.webp';
 import './Navbar.css';
 
 const Navbar = () => {
@@ -75,6 +76,7 @@ const Navbar = () => {
   const isEntrepreneurView = location.pathname.startsWith('/emprendedor');
   const isDashboardView = isAdminView || isEntrepreneurView;
   const hideSearch = isDashboardView;
+  const currentLogo = theme === 'dark' ? soledadConectaDarkLogo : soledadConectaLightLogo;
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -106,7 +108,7 @@ const Navbar = () => {
         >
           <div className="nav-mobile-header">
             <Link to="/" className="nav-logo" onClick={() => setMobileMenuOpen(false)}>
-              <img src={soledadConectaLogo} alt="Soledad Conecta" className="nav-logo-image" />
+              <img src={currentLogo} alt="Soledad Conecta" className="nav-logo-image" />
             </Link>
             <button className="nav-mobile-close" onClick={() => setMobileMenuOpen(false)} aria-label="Cerrar menú">
               <X size={24} />
@@ -247,7 +249,7 @@ const Navbar = () => {
       <div className="nav-content">
         <div className="nav-left">
           <Link to="/" className="nav-logo" aria-label="Soledad Conecta Inicio">
-            <img src={soledadConectaLogo} alt="Soledad Conecta" className="nav-logo-image" />
+            <img src={currentLogo} alt="Soledad Conecta" className="nav-logo-image" />
           </Link>
         </div>
 
